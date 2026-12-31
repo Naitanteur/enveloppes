@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Enveloppes</title>
+<meta name="claude:search" content="Application sombre et verte de suivi de budget par enveloppes : tableau de bord, enveloppes, cagnottes, dépenses, défi 30 jours et archives.">
+<style>
+:root{--bg:#0E1310;--surface:#161E19;--line:#24302A;--ink:#EAF3EC;--muted:#8D9C92;--accent:#5EE68A;--accent-ink:#0B1A10;--warn:#FFB020;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
+main{max-width:720px;margin:0 auto;padding:18px 16px;display:block}
+h1{font-size:1.7rem;font-weight:700;margin:0}
+h2{font-size:1.05rem;font-weight:600;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+p{margin:0}
+.muted{color:var(--muted);font-size:.9rem}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.stack{display:grid;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;display:grid;gap:12px}
+.empty{color:var(--muted);padding:8px 0}
+.view{display:none}
+.view.on{display:block}
+.view>*+*{margin-top:24px}
+button{font:inherit;cursor:pointer;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);width:100%;font-weight:650}
+button.ghost{border:0;background:none;color:var(--muted);min-height:36px;padding:0 8px}
+button:disabled{opacity:.45}
+input,select{font:inherit;width:100%;min-height:46px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.track{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.track span{display:block;height:100%;border-radius:999px;background:var(--accent)}
+.hero{background:#15301F;border-radius:26px;padding:22px;display:grid;gap:14px}
+.hero .label{color:#A9D9B6;font-size:.9rem}
+.big{font-size:2.4rem;font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.hero .track{background:rgba(255,255,255,.12)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stats div{background:rgba(0,0,0,.25);border-radius:16px;padding:12px;color:#A9D9B6;font-size:.85rem}
+.stats b{display:block;font-size:1.1rem;color:#fff}
+.envs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:900px){.envs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.env{position:relative;overflow:hidden;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px;min-height:156px;display:grid;gap:2px;align-content:start;color:var(--ink);font:inherit;text-align:left}
+.env .flap{position:absolute;top:0;left:0;right:0;height:56px;background:color-mix(in srgb,var(--c) 26%,transparent);clip-path:polygon(0 0,100% 0,50% 100%)}
+.ico{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#0E1310;border:1px solid var(--c);color:var(--c)}
+.ico svg{width:22px;height:22px}
+.env .name{position:relative;margin-top:66px;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.env .amt{position:relative;font-size:1rem;font-weight:700;white-space:nowrap}
+.env .of,.env .rest{position:relative;font-size:.8rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.env .track{position:relative;margin-top:8px}
+.env.over{border-color:var(--warn)}
+.env.over .rest{color:var(--warn);font-weight:600}
+.env.add{align-content:center;justify-items:center;border-style:dashed;background:transparent;color:var(--accent);font-weight:600;cursor:pointer}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px;display:grid;gap:14px}
+.pill{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:#24331F;color:var(--accent);font-size:.78rem;font-weight:600}
+.list{display:grid;gap:8px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.item>div:first-child{min-width:0;flex:1}
+.item .sub{font-size:.82rem;color:var(--muted)}
+.item strong{white-space:nowrap}
+.hbar{display:grid;gap:6px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.wk{display:grid;gap:4px;justify-items:center;font-size:.75rem;color:var(--muted)}
+.dd{display:block;width:100%;height:38px;border-radius:10px;background:var(--line)}
+.dd.ok{background:#1F3A28}
+.dd.fu{opacity:.35}
+.dd.td{outline:2px solid var(--accent);outline-offset:-2px}
+.big2{font-size:2.6rem;font-weight:700;color:var(--accent);line-height:1}
+.tros{display:flex;gap:8px;flex-wrap:wrap}
+.tro{padding:4px 10px;border-radius:999px;background:var(--bg);color:var(--muted);font-size:.8rem}
+.tro.on{background:#1F3A28;color:var(--accent)}
+.cal30{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;text-align:center}
+.cal30 .dd{height:auto;aspect-ratio:1;display:grid;place-items:center;font-size:.8rem;color:var(--muted)}
+.cal30 .dd.ok{color:var(--accent)}
+.ring{position:relative;width:150px;height:150px;margin:6px auto}
+.ring svg{position:absolute;inset:0;width:100%;height:100%}
+.ringtxt{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ringtxt strong{font-size:2rem;line-height:1}
+.quick-amt{font-size:3rem;font-weight:700;text-align:center;letter-spacing:-.02em}
+.quick-sub{text-align:center;color:var(--muted);font-size:.9rem;min-height:1.5em}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:0 0 auto;border-radius:999px;background:var(--bg)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:650}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.key{min-height:56px;font-size:1.25rem;font-weight:600;border-radius:16px;background:var(--bg);border:0}
+.manage-row{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:center}
+@media (max-width:420px){.manage-row{grid-template-columns:1fr 90px}.manage-row button{grid-column:1/-1}}
+.tabs{position:fixed;z-index:30;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));background:#121A15;border-top:1px solid var(--line)}
+.tab{border:0;background:none;color:var(--muted);min-height:54px;padding:4px 0;font-size:.7rem;display:grid;justify-items:center;align-content:center;gap:2px;border-radius:16px;white-space:nowrap;overflow:hidden;min-width:0}
+.tab svg{width:22px;height:22px}
+.tab.on{background:var(--accent);color:var(--accent-ink);font-weight:650}
+.tab .b{position:relative}
+.tab .b i{position:absolute;top:-6px;right:-14px;background:var(--accent);color:var(--accent-ink);font-style:normal;font-size:.62rem;font-weight:700;border-radius:999px;padding:0 5px;line-height:16px}
+.fab{position:fixed;z-index:31;right:16px;bottom:calc(96px + env(safe-area-inset-bottom,0px));width:58px;height:58px;min-height:58px;padding:0;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-size:2rem;border:0;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+body.sheet-open .tabs,body.sheet-open .fab{display:none}
+.sheet-wrap{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:40}
+.sheet-wrap.open{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+
+/* Refonte visuelle : interface claire, chaleureuse et mobile-first */
+
+html,body{background:var(--bg);color:var(--ink)}
+body{padding-bottom:calc(94px + env(safe-area-inset-bottom,0px))}
+main{max-width:760px;padding:20px 16px 28px}
+header{padding:8px 2px 4px}
+h1{font-size:1.85rem;letter-spacing:-.04em;color:var(--ink)}
+h2{font-size:1rem;color:var(--ink);margin-bottom:12px}
+.card,.panel{background:var(--surface);border-color:var(--line);border-radius:20px;box-shadow:0 5px 18px rgba(48,60,48,.045)}
+.hero{background:linear-gradient(135deg,#294A37,#426B4D);border-radius:24px;padding:22px;box-shadow:0 10px 24px rgba(35,65,43,.12)}
+.hero .label{color:#D8E8D9}
+.hero .track{background:rgba(255,255,255,.2)}
+.stats div{background:rgba(255,255,255,.11);color:#D8E8D9}
+.stats b{color:#fff}
+.track{background:var(--line)}
+.env{background:var(--surface);border-color:var(--line);border-radius:18px;min-height:150px;box-shadow:0 4px 14px rgba(48,60,48,.04)}
+.env .ico{background:var(--surface)}
+.env .name{color:var(--ink)}
+.env .amt{color:var(--ink)}
+.env .of,.env .rest{color:var(--muted)}
+.env.add{background:transparent;box-shadow:none}
+.item{background:var(--surface);border-color:var(--line);border-radius:15px}
+input,select{background:var(--surface);color:var(--ink);border-color:var(--line)}
+button{background:var(--surface);color:var(--ink);border-color:var(--line)}
+button.primary{background:#66866C;border-color:var(--muted);color:#fff}
+button.ghost{color:var(--muted)}
+.chip{background:var(--surface);border-color:#E7EAE2;color:var(--muted)}
+.chip.on,.tro.on{background:#E2EBDD;border-color:#D5E1D1;color:var(--ink)}
+.tabs{background:#121A15;border-color:var(--line);box-shadow:0 -5px 18px rgba(38,52,40,.06);grid-template-columns:repeat(6,minmax(0,1fr));padding-top:7px}
+.tab{color:var(--muted)}
+.tab.on{background:#E4EDE1;color:var(--ink)}
+.fab{background:#66866C;color:#fff;box-shadow:0 7px 18px rgba(46,83,54,.24)}
+.sheet-wrap{background:rgba(30,43,33,.42)}
+.sheet{background:var(--surface);color:var(--ink)}
+.ringtxt strong,.big2{color:var(--muted)}
+.dd{background:#E8EBE4}.dd.ok{background:#DCE9D9}
+@media(max-width:380px){.tab{font-size:.64rem}.tab svg{width:20px;height:20px}.hero{padding:18px}.big{font-size:2.1rem}}
+
+</style>
+</head>
+<body>
+<main>
+  <header style="margin-bottom:18px"><h1>Enveloppes</h1><p class="muted" id="month"></p><p class="muted" id="status" style="font-size:.75rem"></p></header>
+
+  <section class="view on" data-view="home">
+    <div class="hero">
+      <div><div class="label">Il te reste ce mois-ci</div><div class="big" id="s-left"></div><div id="hero-sub" style="color:#A9D9B6;font-size:.9rem"></div></div>
+      <div class="track"><span id="hero-bar" style="width:0"></span></div>
+      <div class="stats"><div>Prévu ce mois<b id="s-budget"></b></div><div>Déjà dépensé<b id="s-spent"></b></div></div>
+    </div>
+    <div><h2>Mes enveloppes <button class="ghost" data-act="tab" data-tab="envs">Tout voir →</button></h2><div id="home-envs"></div></div>
+    <div id="who"></div>
+    <div class="card"><h2>Défi</h2><div id="home-defi"></div></div>
+    <div class="card"><h2>7 derniers jours</h2><div id="chart"></div></div>
+    <div class="card"><h2>Où part l’argent</h2><div class="stack" id="top"></div></div>
+    <div><h2>Dernières dépenses</h2><div class="list" id="recent"></div></div>
+  </section>
+
+  <section class="view" data-view="envs">
+    <h2>Enveloppes mensuelles <span class="actions"><button class="ghost" data-act="openmove">Déplacer</button><button class="ghost" data-act="manage" data-owner="monthly">Modifier</button></span></h2>
+    <div id="monthly"></div>
+  </section>
+
+  <section class="view" data-view="cag">
+    <h2>Projets ponctuels <button data-act="newpunct">Nouveau projet</button></h2>
+    <div class="stack" id="punctual"></div>
+    <h2>Cagnottes <button data-act="newcag">Nouvelle cagnotte</button></h2>
+    <div class="stack" id="cagnottes"></div>
+  </section>
+
+  <section class="view" data-view="exp">
+    <div id="stats"></div>
+    <h2>Dernières opérations</h2>
+    <div class="list" id="expenses"></div>
+  </section>
+
+  <section class="view" data-view="defi"><div id="defi-full"></div></section>
+
+  <section class="view" data-view="moi">
+    <div class="card"><h2>Mois en cours</h2><p id="moi-month"></p>
+      <div class="actions"><button data-act="archives">Archives</button><button data-act="newmonth">Nouveau mois</button></div></div>
+  </section>
+</main>
+
+<button class="fab" data-act="quick" aria-label="Ajouter une dépense">+</button>
+<nav class="tabs" id="tabs"></nav>
+<div class="sheet-wrap" id="wrap"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const firebaseConfig = {
+  apiKey: "AIzaSyAkk5l0B3mrqM4QvFPvkVMqjNVsz-uIUVY",
+  authDomain: "enveloppes-33b7a.firebaseapp.com",
+  projectId: "enveloppes-33b7a",
+  storageBucket: "enveloppes-33b7a.firebasestorage.app",
+  messagingSenderId: "433922275940",
+  appId: "1:433922275940:web:2b530ca8f9ee2c680f7d71"
+};
+const fdb = getFirestore(initializeApp(firebaseConfig));
+const FREF = doc(fdb, 'budget', 'main');
+const KEY = 'enveloppes-v5';
+const COLORS = ['#5EE68A','#D9C27A','#5FB3A8','#6CC4F2','#C5E37A','#F0A08A','#B9A4FF','#C98B5A','#F28BB5'];
+const CATS = ['Courses','Café','Shopping','Beauté','Sorties','Restos','Cadeaux','Abonnements','Voitures','Loyer','Électricité et gaz','Enfant','Achats pour l\u2019appartement','Dons','Imprévus'];
+const ICONS = {
+  courses: `<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>`,
+  cafe: `<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/>`,
+  shopping: `<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>`,
+  beaute: `<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/>`,
+  voiture: `<path d="M5 17H3v-4l2-5h12l3 5v4h-2"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/><path d="M9.5 17h5"/>`,
+  sorties: `<path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1Z"/>`,
+  cadeaux: `<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>`,
+  restos: `<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .9-4.5 2.5C10.5 3.9 9.3 3 7.5 3A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/>`,
+  abonnements: `<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>`,
+  loyer: `<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22v-7h6v7"/>`,
+  elec: `<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>`,
+  enfant: `<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>`,
+  dons: `<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.5-9 9-9 9Z"/>`,
+  imprevus: `<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>`,
+  appart: `<path d="M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7Z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/>`,
+  default: `<circle cx="12" cy="12" r="9"/>`
+};
+const TABS = [
+  {tab:'home', label:'Accueil', icon:'<path d="M3 10l9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22v-7h6v7"/>'},
+  {tab:'envs', label:'Enveloppes', icon:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'},
+  {tab:'cag', label:'Cagnottes', icon:'<path d="M6 7h12l1 13H5Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>'},
+  {tab:'exp', label:'Dépenses', icon:'<path d="M4 20V10M10 20V4M16 20v-6"/>'},
+  {tab:'defi', label:'Défi', icon:'<path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8Z"/>'},
+  {tab:'moi', label:'Moi', icon:'<path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/>'}
+];
+
+const $ = id => document.getElementById(id);
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = n => new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR'}).format(n || 0);
+const parseAmt = v => { const n = parseFloat(String(v).replace(',', '.').replace(/\s/g, '')); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
+const monthLabel = () => new Date().toLocaleDateString('fr-FR', {month:'long', year:'numeric'});
+const isoOf = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
+const todayISO = () => isoOf(new Date());
+const colorAt = i => COLORS[i % COLORS.length];
+const round2 = n => Math.round(n * 100) / 100;
+
+let pendingConfirm = null;
+let quick = {sel: '', digits: '', who: 'Commun'};
+let statMode = 'month';
+let statOffset = 0;
+
+function freshState() {
+  return {month: monthLabel(), monthly: {envelopes: CATS.map(name => ({id: uid(), name, amount: 0})), expenses: []}, punctual: [], cagnottes: [], archives: [], defi: null};
+}
+function load() { try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {} return freshState(); }
+function save() {
+  const json = JSON.stringify(state);
+  try { localStorage.setItem(KEY, json); } catch (e) {}
+  if (ready) {
+    lastSent = json;
+    setDoc(FREF, {json, updated: Date.now()}).catch(() => setStatus('Non enregistré, réessaie'));
+  }
+}
+let state = load();
+let dbDoc = null, ready = false, lastSent = '';
+state.cagnottes = state.cagnottes || [];
+
+const owner = id => id === 'monthly' ? state.monthly : state.punctual.find(p => p.id === id);
+const ownerKey = o => o === state.monthly ? 'monthly' : o.id;
+const activePunctual = () => state.punctual.filter(p => !p.archived);
+const allActive = () => [state.monthly, ...activePunctual()];
+const spentOf = (o, envId) => o.expenses.filter(e => e.envId === envId).reduce((s, e) => s + e.amount, 0);
+const sumEnvs = o => o.envelopes.reduce((s, e) => s + e.amount, 0);
+const sumSpent = o => o.expenses.reduce((s, e) => s + e.amount, 0);
+const iconFor = name => {
+  const n = name.toLowerCase();
+  const k = n.startsWith('courses') ? 'courses' : n.startsWith('café') ? 'cafe' : n.startsWith('shopping') ? 'shopping' : n.startsWith('beaut') ? 'beaute'
+    : (n.startsWith('voiture') || n.startsWith('transport')) ? 'voiture' : n.startsWith('sortie') ? 'sorties' : n.startsWith('cadeau') ? 'cadeaux'
+    : n.startsWith('resto') ? 'restos' : n.startsWith('abonnement') ? 'abonnements' : n.startsWith('loyer') ? 'loyer'
+    : (n.startsWith('électricité') || n.startsWith('electricite')) ? 'elec' : n.startsWith('enfant') ? 'enfant' : n.startsWith('dons') ? 'dons'
+    : (n.startsWith('imprévu') || n.startsWith('imprevu')) ? 'imprevus' : n.startsWith('achats') ? 'appart' : 'default';
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+};
+const svgWrap = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+function envTile(e, o, i) {
+  const c = colorAt(i), spent = spentOf(o, e.id), left = e.amount - spent;
+  const pct = e.amount > 0 ? (spent / e.amount) * 100 : (spent > 0 ? 100 : 0);
+  const over = pct >= 100;
+  return `<button class="env ${over ? 'over' : ''}" style="--c:${c}" data-act="envopen" data-owner="${ownerKey(o)}" data-id="${e.id}">
+    <div class="flap"></div><div class="ico">${iconFor(e.name)}</div>
+    <div class="name">${esc(e.name)}</div>
+    <div class="amt">${eur(left)}</div>
+    <div class="of">restants · ${eur(e.amount)} prévus</div>
+    <div class="track"><span style="width:${Math.min(100, pct)}%;background:${over || pct >= 80 ? 'var(--warn)' : c}"></span></div>
+    <div class="rest">${left >= 0 ? eur(spent) + ' dépensés' : 'Dépassé de ' + eur(-left)}</div>
+  </button>`;
+}
+const envGrid = (o, addTile) => `<div class="envs">${o.envelopes.map((e, i) => envTile(e, o, i)).join('')}${addTile ? '<button class="env add" data-act="addenv">+ Nouvelle enveloppe</button>' : ''}</div>`;
+
+function expenseItems() {
+  const items = [];
+  const collect = (o, id, title) => o.expenses.forEach(e => items.push({...e, ownerId: id, title, envName: (o.envelopes.find(x => x.id === e.envId) || {}).name || '—'}));
+  collect(state.monthly, 'monthly', 'Mensuel');
+  activePunctual().forEach(p => collect(p, p.id, p.name));
+  return items.sort((a, b) => b.date.localeCompare(a.date));
+}
+const expenseRow = e => `<div class="item"><div><div>${esc(e.envName)}</div>
+  <div class="sub">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR'))} · ${esc(e.title)}${e.who ? ' · ' + esc(e.who) : ''}</div></div>
+  <div class="actions"><strong>${eur(e.amount)}</strong><button class="ghost" data-act="delexp" data-owner="${e.ownerId}" data-id="${e.id}">Supprimer</button></div></div>`;
+
+function dayOk(iso) { return !allActive().some(o => o.expenses.some(e => e.date === iso)); }
+function defiStats() {
+  const today = todayISO();
+  const days = [];
+  if (state.defi) for (let i = 0; i < 30; i++) { const d = new Date(state.defi.start + 'T12:00'); d.setDate(d.getDate() + i); days.push(isoOf(d)); }
+  const ok = d => dayOk(d) && (d < today || !!state.defi.manual[d]);
+  const done = days.filter(d => d <= today && ok(d)).length;
+  let streak = 0; const cur = new Date();
+  if (state.defi && !ok(today)) cur.setDate(cur.getDate() - 1);
+  while (state.defi && streak < 30 && isoOf(cur) >= state.defi.start && ok(isoOf(cur))) { streak++; cur.setDate(cur.getDate() - 1); }
+  return {today, days, ok, done, streak};
+}
+function defiBlock(full) {
+  if (!state.defi) return `<p class="muted">Chaque jour sans dépense compte. Démarre le défi aujourd’hui.</p><button class="primary" data-act="startdefi">Démarrer le défi</button>`;
+  const {today, days, ok, done, streak} = defiStats();
+  const canValidate = dayOk(today) && !state.defi.manual[today];
+  const label = canValidate ? 'Aujourd’hui, je n’ai rien dépensé' : (dayOk(today) ? 'Journée déjà validée' : 'Dépense aujourd’hui : journée perdue');
+  const tros = [7, 14, 30].map(n => `<span class="tro ${done >= n ? 'on' : ''}">${n} j</span>`).join('');
+  const btn = `<button class="primary" data-act="validday" ${canValidate ? '' : 'disabled'}>${label}</button>`;
+  const bar = `<div class="track"><span style="width:${done / 30 * 100}%"></span></div>
+    <div class="row"><span class="muted">${done} jours réussis sur 30</span><div class="tros">${tros}</div></div>`;
+  if (!full) {
+    const now = new Date(), mon = (now.getDay() + 6) % 7;
+    const week = ['L','M','M','J','V','S','D'].map((l, i) => {
+      const d = new Date(now); d.setDate(now.getDate() - mon + i); const iso = isoOf(d);
+      return `<div class="wk"><span>${l}</span><span class="dd ${iso > today ? 'fu' : (ok(iso) ? 'ok' : '')} ${iso === today ? 'td' : ''}"></span></div>`;
+    }).join('');
+    return `<div class="row"><div><span class="big2">${streak}</span> <span class="muted">jours d’affilée</span></div><button class="ghost" data-act="resetdefi">Recommencer</button></div>
+      <div class="week">${week}</div>${btn}${bar}`;
+  }
+  const C = 276.46, dash = Math.min(1, done / 30) * C;
+  const cells = days.map((d, i) => `<span class="dd ${d > today ? 'fu' : (ok(d) ? 'ok' : '')}">${i + 1}</span>`).join('');
+  return `<div class="row"><h2 style="margin:0">Défi 30 jours</h2><button class="ghost" data-act="resetdefi">Recommencer</button></div>
+    <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="8"/>
+      <circle cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${dash} ${C}" transform="rotate(-90 50 50)"/></svg>
+      <div class="ringtxt"><strong>${done}</strong><span class="muted">sur 30</span></div></div>
+    <div class="row"><span>Série en cours</span><strong>${streak} j</strong></div>${btn}
+    <div class="cal30">${cells}</div>${bar}
+    <p class="muted">Vert : jour réussi. Une dépense fait perdre la journée sans effacer le défi.</p>`;
+}
+
+function weekChart() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push({iso: isoOf(d), label: d.toLocaleDateString('fr-FR', {weekday: 'short'}).replace('.', ''), total: 0}); }
+  allActive().forEach(o => o.expenses.forEach(e => { const d = days.find(x => x.iso === e.date); if (d) d.total += e.amount; }));
+  const max = Math.max(1, ...days.map(d => d.total)), W = 340, H = 150, bw = 28, gap = (W - 7 * bw) / 6;
+  const bars = days.map((d, i) => {
+    const h = Math.max(4, (d.total / max) * (H - 36)), x = i * (bw + gap), y = H - 22 - h;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="9" fill="${d.total > 0 ? '#5EE68A' : '#24302A'}"/>
+      <text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" fill="#8D9C92" font-size="11">${esc(d.label)}</text>
+      ${d.total > 0 ? `<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" fill="#EAF3EC" font-size="11">${Math.round(d.total)}</text>` : ''}`;
+  }).join('');
+  return `<div class="muted">${eur(days.reduce((s, d) => s + d.total, 0))} dépensés sur 7 jours</div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Dépenses des 7 derniers jours">${bars}</svg>`;
+}
+function topEnvs() {
+  const rows = [];
+  allActive().forEach(o => o.envelopes.forEach((e, i) => rows.push({name: e.name, spent: spentOf(o, e.id), c: colorAt(i)})));
+  const top = rows.filter(r => r.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, 5);
+  if (!top.length) return '<p class="empty">Pas encore de dépense ce mois-ci.</p>';
+  return top.map(r => `<div class="hbar"><div class="row"><span>${esc(r.name)}</span><span class="muted">${eur(r.spent)}</span></div>
+    <div class="track"><span style="width:${r.spent / top[0].spent * 100}%;background:${r.c}"></span></div></div>`).join('');
+}
+function cagnotteList() {
+  if (!state.cagnottes.length) return '<p class="empty">Aucune cagnotte. Crée-en une pour un voyage ou un achat.</p>';
+  return state.cagnottes.map(c => {
+    const pct = c.target > 0 ? Math.min(100, c.saved / c.target * 100) : 0;
+    return `<div class="panel"><div class="row"><strong>${esc(c.name)}</strong><span class="muted">${eur(c.saved)} sur ${eur(c.target)}</span></div>
+      <div class="track"><span style="width:${pct}%"></span></div>
+      <div class="actions"><button data-act="deposit" data-id="${c.id}">Déposer</button><button class="ghost" data-act="delcag" data-id="${c.id}">Supprimer</button></div></div>`;
+  }).join('');
+}
+
+function renderTabs() {
+  const streak = defiStats().streak;
+  $('tabs').innerHTML = TABS.map(t => {
+    const label = t.tab === 'defi' && streak > 0 ? `<span class="b">${svgWrap(t.icon)}<i>${streak}</i></span>` : svgWrap(t.icon);
+    return `<button class="tab ${t.tab === currentTab ? 'on' : ''}" data-act="tab" data-tab="${t.tab}">${label}${t.label}</button>`;
+  }).join('');
+}
+let currentTab = 'home';
+function setTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.dataset.view === t));
+  window.scrollTo(0, 0);
+  render();
+}
+
+function whoTotals() { const t = {}; allActive().forEach(o => o.expenses.forEach(e => { const k = e.who || 'Commun'; t[k] = (t[k] || 0) + e.amount; })); return t; }
+function whoCard() { const t = whoTotals(); return `<div class="card"><h2>Dépensé par personne</h2><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${['Naouel','Kouss','Commun'].map(n => `<div><span class="muted">${n}</span><div style="font-size:1.2rem;font-weight:700">${eur(t[n] || 0)}</div></div>`).join('')}</div></div>`; }
+function everyExpense() {
+  const list = [];
+  allActive().forEach(o => o.expenses.forEach(e => list.push({...e, owner: o})));
+  state.archives.forEach(a => (a.expenses || []).forEach(e => list.push({...e, owner: {envelopes: a.envelopes || []}})));
+  state.punctual.filter(p => p.archived).forEach(p => p.expenses.forEach(e => list.push({...e, owner: p})));
+  return list;
+}
+function envNameOf(e) { const f = e.owner && e.owner.envelopes.find(x => x.id === e.envId); return f ? f.name : (e.envName || 'Enveloppe archivée'); }
+function periodRange(date, mode, offset=0) {
+  const y=date.getFullYear(), m=date.getMonth();
+  let start;
+  if(mode==='quarter') start=new Date(y,Math.floor(m/3)*3,1);
+  else if(mode==='semester') start=new Date(y,m<6?0:6,1);
+  else start=new Date(y,m,1);
+  if(mode==='quarter') start.setMonth(start.getMonth()+offset*3);
+  else if(mode==='semester') start.setMonth(start.getMonth()+offset*6);
+  else start.setMonth(start.getMonth()+offset);
+  const end=new Date(start);
+  end.setMonth(end.getMonth()+(mode==='quarter'?3:mode==='semester'?6:1));
+  const label=mode==='quarter' ? `T${Math.floor(start.getMonth()/3)+1} ${start.getFullYear()}` : mode==='semester' ? `${start.getMonth()===0?'1er':'2e'} semestre ${start.getFullYear()}` : start.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  return {start:isoOf(start),end:isoOf(end),label};
+}
+function statsHTML() {
+  const all=everyExpense(), now=new Date(), focus=periodRange(now,statMode,statOffset);
+  const inFocus=all.filter(e=>e.date>=focus.start && e.date<focus.end);
+  const total=inFocus.reduce((sum,e)=>sum+e.amount,0);
+  const byEnv={},byWho={Naouel:0,Kouss:0,Commun:0};
+  inFocus.forEach(e=>{const n=envNameOf(e);byEnv[n]=(byEnv[n]||0)+e.amount;const w=e.who||'Commun';byWho[w]=(byWho[w]||0)+e.amount;});
+  const count=statMode==='quarter'?6:statMode==='semester'?6:6;
+  const periods=[];
+  for(let i=count-1;i>=0;i--) periods.push(periodRange(now,statMode,statOffset-i));
+  const periodData=periods.map(p=>({...p,total:all.filter(e=>e.date>=p.start&&e.date<p.end).reduce((sum,e)=>sum+e.amount,0)}));
+  const max=Math.max(1,...periodData.map(p=>p.total));
+  const envRows=Object.entries(byEnv).sort((a,b)=>b[1]-a[1]);
+  const envMax=Math.max(1,...envRows.map(x=>x[1]));
+  const chart=periodData.map(p=>`<div class="hbar" style="flex:1;min-width:0;align-items:center"><span class="muted" style="font-size:.68rem;white-space:nowrap">${Math.round(p.total)} €</span><div style="height:96px;width:100%;display:flex;align-items:flex-end;justify-content:center"><div style="width:min(28px,70%);height:${Math.max(3,p.total/max*88)}px;background:#78977A;border-radius:8px 8px 3px 3px"></div></div><span class="muted" style="font-size:.68rem;text-align:center">${esc(p.label)}</span></div>`).join('');
+  const average=total/(statMode==='quarter'?3:statMode==='semester'?6:1);
+  return `<div class="card" style="gap:18px">
+    <div><h2 style="margin-bottom:10px">Statistiques du foyer</h2><div class="chips">${[['month','Mois'],['quarter','Trimestre'],['semester','Semestre']].map(([k,l])=>`<button class="chip ${statMode===k?'on':''}" data-act="statmode" data-k="${k}">${l}</button>`).join('')}</div></div>
+    <div class="row"><button class="ghost" data-act="statnav" data-k="-1" aria-label="Période précédente">← Précédent</button><strong style="text-transform:capitalize">${esc(focus.label)}</strong><button class="ghost" data-act="statnav" data-k="1" ${statOffset>=0?'disabled':''} aria-label="Période suivante">Suivant →</button></div>
+    <div style="background:var(--surface);border-radius:16px;padding:15px"><span class="muted">Dépenses sur la période</span><div style="font-size:1.9rem;font-weight:750;color:var(--ink);line-height:1.2">${eur(total)}</div><span class="muted">${statMode==='month'?'Total du mois':statMode==='quarter'?'Moyenne mensuelle du trimestre':'Moyenne mensuelle du semestre'} : ${eur(average)}</span></div>
+    <div><h2>Évolution sur les 6 dernières périodes</h2><div style="display:flex;gap:8px;align-items:flex-end;min-height:142px">${chart}</div></div>
+    <div><h2>Dépenses par enveloppe</h2>${envRows.length?`<div class="stack">${envRows.map(([name,value])=>`<div class="hbar"><div class="row"><strong>${esc(name)}</strong><span class="muted">${eur(value)} · ${total?Math.round(value/total*100):0}%</span></div><div class="track"><span style="width:${value/envMax*100}%"></span></div></div>`).join('')}</div>`:'<p class="empty">Aucune dépense sur cette période.</p>'}</div>
+    <div><h2>Dépenses par personne</h2><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${['Naouel','Kouss','Commun'].map(n=>`<div style="background:var(--surface);border-radius:14px;padding:10px"><span class="muted" style="font-size:.8rem">${n}</span><div style="font-weight:750;font-size:1rem">${eur(byWho[n]||0)}</div></div>`).join('')}</div></div>
+  </div>`;
+}
+function render() {
+  const all = allActive();
+  const budget = all.reduce((s, o) => s + sumEnvs(o), 0), spent = all.reduce((s, o) => s + sumSpent(o), 0);
+  $('month').textContent = state.month;
+  $('moi-month').textContent = state.month + ' · ' + state.monthly.expenses.length + ' dépense(s) ce mois-ci';
+  $('s-budget').textContent = eur(budget);
+  $('s-spent').textContent = eur(spent);
+  $('s-left').textContent = eur(budget - spent);
+  $('hero-sub').textContent = budget === 0 ? 'Aucun montant prévu pour l’instant : indique-les dans Enveloppes, puis Modifier.' : (budget - spent < 0 ? 'Tu as dépassé ton budget de ' + eur(spent - budget) + '.' : 'Sur ' + eur(budget) + ' prévus, ' + eur(spent) + ' sont déjà dépensés.');
+  $('hero-bar').style.width = (budget > 0 ? Math.min(100, spent / budget * 100) : 0) + '%';
+  $('home-envs').innerHTML = `<div class="envs">${state.monthly.envelopes.slice(0,6).map((e,i)=>envTile(e,state.monthly,i)).join('')}</div>`;
+  $('home-defi').innerHTML = defiBlock(false);
+  $('defi-full').innerHTML = `<div class="card">${defiBlock(true)}</div>`;
+  $('chart').innerHTML = weekChart();
+  $('who').innerHTML = whoCard();
+  $('stats').innerHTML = statsHTML();
+  $('top').innerHTML = topEnvs();
+  const items = expenseItems();
+  $('recent').innerHTML = items.length ? items.slice(0, 4).map(expenseRow).join('') : '<p class="empty">Aucune dépense pour l’instant.</p>';
+  $('expenses').innerHTML = items.length ? items.map(expenseRow).join('') : '<p class="empty">Aucune dépense pour l’instant.</p>';
+  $('monthly').innerHTML = envGrid(state.monthly, true);
+  $('punctual').innerHTML = activePunctual().length ? activePunctual().map(p => `
+    <div class="panel"><div class="row"><div><strong>${esc(p.name)}</strong><span class="pill">Ponctuel</span></div><span class="muted">${eur(sumSpent(p))} sur ${eur(sumEnvs(p))}</span></div>
+      ${p.envelopes.length ? envGrid(p, false) : '<p class="empty">Aucune enveloppe pour l’instant.</p>'}
+      <div class="actions"><button data-act="manage" data-owner="${p.id}">Modifier</button><button data-act="archive" data-owner="${p.id}">Archiver</button></div></div>`).join('')
+    : '<p class="empty">Aucun projet ponctuel en cours.</p>';
+  $('cagnottes').innerHTML = cagnotteList();
+  renderTabs();
+}
+
+const wrap = $('wrap'), sheet = $('sheet');
+function openSheet(title, html) {
+  sheet.innerHTML = `<div class="sheet-head"><strong>${esc(title)}</strong><button class="ghost" data-act="close">Fermer</button></div>${html}`;
+  wrap.classList.add('open');
+  document.body.classList.add('sheet-open');
+}
+function closeSheet() { wrap.classList.remove('open'); document.body.classList.remove('sheet-open'); sheet.innerHTML = ''; pendingConfirm = null; }
+function setError(msg) {
+  const el = $('err');
+  if (el) el.textContent = msg;
+  else sheet.insertAdjacentHTML('beforeend', `<p id="err" style="color:var(--warn);margin-top:12px">${esc(msg)}</p>`);
+}
+wrap.addEventListener('click', e => { if (e.target === wrap) closeSheet(); });
+function confirmSheet(message, label, fn) {
+  pendingConfirm = fn;
+  openSheet('Confirmer', `<div class="stack"><p>${esc(message)}</p><button class="primary" data-act="doconfirm">${esc(label)}</button><button style="width:100%" data-act="close">Annuler</button></div>`);
+}
+
+function quickOptions() {
+  const out = [];
+  allActive().forEach(o => o.envelopes.forEach(e => out.push({key: ownerKey(o) + '|' + e.id, name: e.name, o, env: e})));
+  return out;
+}
+function openQuick() {
+  const opts = quickOptions();
+  if (!opts.length) return openSheet('Ajout rapide', '<p class="empty">Ajoute d’abord une enveloppe.</p>');
+  if (!opts.some(x => x.key === quick.sel)) quick.sel = opts[0].key;
+  quick.digits = '';
+  renderQuick();
+}
+function renderQuick() {
+  const opts = quickOptions(), cur = opts.find(x => x.key === quick.sel) || opts[0];
+  const left = cur ? cur.env.amount - spentOf(cur.o, cur.env.id) : 0;
+  openSheet('Ajout rapide', `<div class="stack">
+    <div class="chips">${opts.map(x => `<button class="chip ${x.key === quick.sel ? 'on' : ''}" data-act="pick" data-k="${x.key}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="chips">${['Naouel','Kouss','Commun'].map(w => `<button class="chip ${w === quick.who ? 'on' : ''}" data-act="who" data-k="${w}">${w}</button>`).join('')}</div>
+    <div class="quick-amt">${esc(quick.digits || '0')} €</div>
+    <div class="quick-sub">${cur ? `Reste ${eur(left)} dans « ${esc(cur.name)} »` : ''}</div>
+    <div class="keys">${['1','2','3','4','5','6','7','8','9',',','0','back'].map(k => `<button class="key" data-act="key" data-k="${k}">${k === 'back' ? '⌫' : k}</button>`).join('')}</div>
+    <button class="primary" data-act="quicksave">Ajouter la dépense</button></div>`);
+}
+function quickKey(k) {
+  if (k === 'back') quick.digits = quick.digits.slice(0, -1);
+  else if (k === ',') { if (!quick.digits.includes(',')) quick.digits = (quick.digits || '0') + ','; }
+  else if (quick.digits.length < 9) quick.digits = quick.digits === '0' ? k : quick.digits + k;
+  renderQuick();
+}
+function saveQuick() {
+  const amount = parseAmt(quick.digits), [oid, envId] = quick.sel.split('|'), o = owner(oid);
+  if (amount <= 0) return setError('Saisis un montant supérieur à 0.');
+  if (!o || !envId) return setError('Choisis une enveloppe.');
+  o.expenses.push({id: uid(), envId, amount, date: todayISO(), who: quick.who});
+  save(); closeSheet(); render();
+}
+
+function openEnv(oid, eid) {
+  const o = owner(oid), e = o && o.envelopes.find(x => x.id === eid);
+  if (!e) return;
+  const spent = spentOf(o, e.id);
+  const others = allActive().flatMap(x => x.envelopes.map(y => ({key: ownerKey(x) + '|' + y.id, name: y.name}))).filter(x => x.key !== oid + '|' + eid);
+  openSheet(e.name, `<div class="stack">
+    <div class="quick-amt">${eur(e.amount)}</div>
+    <div class="quick-sub">${eur(spent)} dépensés · reste ${eur(e.amount - spent)}</div>
+    <div class="chips">${[-10, 10, 50, 100].map(d => `<button class="chip" data-act="adj" data-owner="${oid}" data-id="${eid}" data-d="${d}">${d > 0 ? '+' : ''}${d} €</button>`).join('')}</div>
+    <div><label class="muted" for="e-amt">Montant prévu (€)</label><input id="e-amt" inputmode="decimal" value="${e.amount}"></div>
+    <button class="primary" data-act="setamt" data-owner="${oid}" data-id="${eid}">Enregistrer le montant</button>
+    <p class="muted">Déplacer de l’argent vers une autre enveloppe</p>
+    <select id="t-to">${others.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join('')}</select>
+    <input id="t-amt" inputmode="decimal" placeholder="Montant (€)">
+    <button data-act="transfer" data-owner="${oid}" data-id="${eid}">Déplacer</button></div>`);
+}
+function openManage(id) {
+  const o = owner(id);
+  if (!o) return;
+  const row = e => `<div class="manage-row" data-id="${e.id}"><input type="text" value="${esc(e.name)}" data-field="name" aria-label="Nom" placeholder="Nom"><input type="text" inputmode="decimal" value="${esc(e.amount)}" data-field="amount" aria-label="Montant" placeholder="0"><button class="ghost" data-act="delrow">Supprimer</button></div>`;
+  openSheet(id === 'monthly' ? 'Enveloppes mensuelles' : `Enveloppes : ${o.name}`, `<div class="stack" id="rows">${o.envelopes.map(row).join('')}</div>
+    <div class="actions" style="margin:14px 0"><button data-act="addrow">Ajouter une ligne</button></div>
+    <button class="primary" data-act="savemanage" data-owner="${id}">Enregistrer</button>`);
+}
+function saveManage(el) {
+  const o = owner(el.dataset.owner);
+  const kept = [...document.querySelectorAll('#rows .manage-row')].map(r => ({
+    id: r.dataset.id || uid(), name: r.querySelector('[data-field=name]').value.trim(), amount: parseAmt(r.querySelector('[data-field=amount]').value)
+  }));
+  if (kept.some(x => !x.name)) return setError('Chaque enveloppe a besoin d’un nom.');
+  const keptIds = new Set(kept.map(x => x.id));
+  if (o.envelopes.some(e => !keptIds.has(e.id) && o.expenses.some(x => x.envId === e.id))) return setError('Supprime d’abord les dépenses de l’enveloppe retirée.');
+  o.envelopes = kept;
+  save(); closeSheet(); render();
+}
+
+function openMove() {
+  const opts = quickOptions();
+  if (opts.length < 2) return openSheet('Déplacer', '<p class="empty">Il faut au moins deux enveloppes.</p>');
+  const list = opts.map(x => `<option value="${x.key}">${esc(x.name)} (reste ${eur(x.env.amount - spentOf(x.o, x.env.id))})</option>`).join('');
+  openSheet('Déplacer de l’argent', `<div class="stack">
+    <div><label class="muted" for="m-from">Depuis</label><select id="m-from">${list}</select></div>
+    <div><label class="muted" for="m-to">Vers</label><select id="m-to">${list}</select></div>
+    <div><label class="muted" for="m-amt">Montant (€)</label><input id="m-amt" inputmode="decimal" placeholder="0"></div>
+    <button class="primary" data-act="movesave">Déplacer</button></div>`);
+  $('m-to').selectedIndex = 1;
+}
+const actions = {
+  close: closeSheet,
+  doconfirm: () => { const fn = pendingConfirm; closeSheet(); if (fn) fn(); },
+  tab: el => setTab(el.dataset.tab),
+  quick: openQuick,
+  pick: el => { quick.sel = el.dataset.k; quick.digits = ''; renderQuick(); },
+  who: el => { quick.who = el.dataset.k; renderQuick(); },
+  statmode: el => { statMode = el.dataset.k; statOffset = 0; render(); },
+  statnav: el => { statOffset = Math.min(0, statOffset + Number(el.dataset.k)); render(); },
+  key: el => quickKey(el.dataset.k),
+  quicksave: saveQuick,
+  envopen: el => openEnv(el.dataset.owner, el.dataset.id),
+  adj: el => {
+    const o = owner(el.dataset.owner), e = o && o.envelopes.find(x => x.id === el.dataset.id);
+    if (!e) return;
+    e.amount = Math.max(0, round2(e.amount + Number(el.dataset.d)));
+    save(); render(); openEnv(el.dataset.owner, el.dataset.id);
+  },
+  setamt: el => {
+    const o = owner(el.dataset.owner), e = o && o.envelopes.find(x => x.id === el.dataset.id);
+    if (!e) return;
+    e.amount = parseAmt($('e-amt').value);
+    save(); render(); openEnv(el.dataset.owner, el.dataset.id);
+  },
+  transfer: el => {
+    const fe = owner(el.dataset.owner)?.envelopes.find(x => x.id === el.dataset.id);
+    const [toOwner, toId] = $('t-to').value.split('|');
+    const te = owner(toOwner)?.envelopes.find(x => x.id === toId);
+    const amt = parseAmt($('t-amt').value);
+    if (!fe || !te) return setError('Choisis une enveloppe de destination.');
+    if (amt <= 0) return setError('Saisis un montant supérieur à 0.');
+    if (fe.amount < amt) return setError('Cette enveloppe n’a pas assez de montant prévu.');
+    fe.amount = round2(fe.amount - amt); te.amount = round2(te.amount + amt);
+    save(); render(); openEnv(el.dataset.owner, el.dataset.id);
+  },
+  openmove: () => openMove(),
+  movesave: () => {
+    const [fo, fid] = $('m-from').value.split('|'), [to, tid] = $('m-to').value.split('|');
+    const fe = owner(fo)?.envelopes.find(x => x.id === fid), te = owner(to)?.envelopes.find(x => x.id === tid);
+    const amt = parseAmt($('m-amt').value);
+    if (!fe || !te || fe === te) return setError('Choisis deux enveloppes différentes.');
+    if (amt <= 0) return setError('Saisis un montant supérieur à 0.');
+    if (fe.amount < amt) return setError('Cette enveloppe n’a pas assez de montant prévu.');
+    fe.amount = round2(fe.amount - amt); te.amount = round2(te.amount + amt);
+    save(); closeSheet(); render();
+  },
+  manage: el => openManage(el.dataset.owner),
+  addrow: () => $('rows').insertAdjacentHTML('beforeend', `<div class="manage-row" data-id=""><input type="text" data-field="name" placeholder="Nom"><input type="text" inputmode="decimal" data-field="amount" placeholder="0"><button class="ghost" data-act="delrow">Supprimer</button></div>`),
+  delrow: el => el.closest('.manage-row').remove(),
+  savemanage: saveManage,
+  addenv: () => openSheet('Nouvelle enveloppe', `<div class="stack">
+    <div><label class="muted" for="n-name">Nom</label><input id="n-name" placeholder="Ex. Café"></div>
+    <div><label class="muted" for="n-amt">Montant prévu (€)</label><input id="n-amt" inputmode="decimal" placeholder="0"></div>
+    <button class="primary" data-act="saveenv">Créer l’enveloppe</button></div>`),
+  saveenv: () => {
+    const name = $('n-name').value.trim();
+    if (!name) return setError('Donne un nom à l’enveloppe.');
+    state.monthly.envelopes.push({id: uid(), name, amount: parseAmt($('n-amt').value)});
+    save(); closeSheet(); render();
+  },
+  newpunct: () => openSheet('Nouveau projet ponctuel', `<div class="stack"><div><label class="muted" for="p-name">Nom du projet</label><input id="p-name" placeholder="Ex. Voyage en Espagne"></div><button class="primary" data-act="savepunct">Créer et ajouter les enveloppes</button></div>`),
+  savepunct: () => {
+    const name = $('p-name').value.trim();
+    if (!name) return setError('Donne un nom à ce projet.');
+    const p = {id: uid(), name, envelopes: [], expenses: [], archived: false};
+    state.punctual.push(p); save(); openManage(p.id); render();
+  },
+  archive: el => {
+    const p = state.punctual.find(x => x.id === el.dataset.owner);
+    if (!p) return;
+    const id = p.id;
+    confirmSheet(`Archiver « ${p.name} » ? Il sera rangé dans les archives.`, 'Archiver', () => { const q = state.punctual.find(x => x.id === id); if (q) q.archived = true; save(); render(); });
+  },
+  newcag: () => openSheet('Nouvelle cagnotte', `<div class="stack"><div><label class="muted" for="c-name">Nom</label><input id="c-name" placeholder="Ex. Voyage à Rome"></div><div><label class="muted" for="c-target">Objectif (€)</label><input id="c-target" inputmode="decimal" placeholder="0"></div><button class="primary" data-act="savecag">Créer la cagnotte</button></div>`),
+  savecag: () => {
+    const name = $('c-name').value.trim();
+    if (!name) return setError('Donne un nom à la cagnotte.');
+    state.cagnottes.push({id: uid(), name, target: parseAmt($('c-target').value), saved: 0});
+    save(); closeSheet(); render();
+  },
+  deposit: el => {
+    const c = state.cagnottes.find(x => x.id === el.dataset.id);
+    if (!c) return;
+    openSheet(c.name, `<div class="stack"><div><label class="muted" for="d-amt">Dépôt (€)</label><input id="d-amt" inputmode="decimal" placeholder="0"></div><button class="primary" data-act="savedep" data-id="${c.id}">Déposer</button></div>`);
+  },
+  savedep: el => {
+    const c = state.cagnottes.find(x => x.id === el.dataset.id), amt = parseAmt($('d-amt').value);
+    if (!c) return;
+    if (amt <= 0) return setError('Saisis un montant supérieur à 0.');
+    c.saved = round2(c.saved + amt);
+    save(); closeSheet(); render();
+  },
+  delcag: el => {
+    const id = el.dataset.id;
+    confirmSheet('Supprimer cette cagnotte ?', 'Supprimer', () => { state.cagnottes = state.cagnottes.filter(x => x.id !== id); save(); render(); });
+  },
+  startdefi: () => { state.defi = {start: todayISO(), manual: {}}; save(); render(); },
+  validday: () => { const t = todayISO(); if (!state.defi || !dayOk(t)) return; state.defi.manual[t] = true; save(); render(); },
+  resetdefi: () => confirmSheet('Recommencer le défi à zéro ?', 'Recommencer', () => { state.defi = null; save(); render(); }),
+  archives: () => {
+    const items = [
+      ...state.archives.map(a => ({kind: 'mois', title: a.title, spent: a.spent, total: a.total, expenses: a.expenses})),
+      ...state.punctual.filter(p => p.archived).map(p => ({kind: 'projet ponctuel', title: p.name, spent: sumSpent(p), total: sumEnvs(p), expenses: p.expenses}))
+    ].reverse();
+    openSheet('Archives', items.length ? `<div class="stack">${items.map(a => `<details class="item" style="display:block">
+      <summary class="row" style="cursor:pointer"><span>${esc(a.title)} <span class="muted">(${a.kind})</span></span><strong>${eur(a.spent)} / ${eur(a.total)}</strong></summary>
+      ${a.expenses.length ? a.expenses.map(e => `<div class="row muted" style="padding:6px 0"><span>${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR'))}</span><span>${eur(e.amount)}</span></div>`).join('') : '<p class="empty">Aucune dépense.</p>'}
+      </details>`).join('')}</div>` : '<p class="empty">Aucune archive pour l’instant.</p>');
+  },
+  newmonth: () => confirmSheet('Passer au mois suivant ? Les dépenses mensuelles seront archivées. Les enveloppes et leurs montants sont conservés. Les projets ponctuels restent en cours.', 'Nouveau mois', () => {
+    const m = state.monthly;
+    state.archives.push({id: uid(), title: state.month, spent: sumSpent(m), total: sumEnvs(m), envelopes: m.envelopes.map(e => ({...e})), expenses: m.expenses.map(e => ({...e}))});
+    m.expenses = []; state.month = monthLabel(); save(); render();
+  }),
+  delexp: el => {
+    const o = owner(el.dataset.owner);
+    if (!o) return;
+    o.expenses = o.expenses.filter(e => e.id !== el.dataset.id);
+    save(); render();
+  }
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const fn = actions[el.dataset.act];
+  if (fn) fn(el);
+});
+
+window.onerror = msg => {
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#3a2a10;color:#ffd27a;padding:8px 12px;font-size:12px;z-index:99';
+  b.textContent = 'Erreur : ' + msg;
+  document.body.appendChild(b);
+};
+render();
+connectDb();
+function setStatus(t) { const el = $('status'); if (el) el.textContent = t; }
+function connectDb() {
+  setStatus('Connexion…');
+  onSnapshot(FREF, snap => {
+    ready = true;
+    if (snap.exists()) {
+      const remote = snap.data().json;
+      if (remote && remote !== lastSent && remote !== JSON.stringify(state)) {
+        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; render(); } catch (e) {}
+      }
+    }
+    setStatus('En direct');
+  }, () => setStatus('Connexion impossible'));
+}
+</script>
+</body>
+</html>
