@@ -104,9 +104,9 @@ body.sheet-open .tabs,body.sheet-open .fab{display:none}
 
   <section class="view on" data-view="home">
     <div class="hero">
-      <div><div class="label">Reste à dépenser ce mois</div><div class="big" id="s-left"></div></div>
+      <div><div class="label">Il te reste ce mois-ci</div><div class="big" id="s-left"></div><div id="hero-sub" style="color:#A9D9B6;font-size:.9rem"></div></div>
       <div class="track"><span id="hero-bar" style="width:0"></span></div>
-      <div class="stats"><div>Budget<b id="s-budget"></b></div><div>Dépensé<b id="s-spent"></b></div></div>
+      <div class="stats"><div>Prévu ce mois<b id="s-budget"></b></div><div>Déjà dépensé<b id="s-spent"></b></div></div>
     </div>
     <div class="card"><h2>Défi</h2><div id="home-defi"></div></div>
     <div class="card"><h2>7 derniers jours</h2><div id="chart"></div></div>
@@ -241,10 +241,10 @@ function envTile(e, o, i) {
   return `<button class="env ${over ? 'over' : ''}" style="--c:${c}" data-act="envopen" data-owner="${ownerKey(o)}" data-id="${e.id}">
     <div class="flap"></div><div class="ico">${iconFor(e.name)}</div>
     <div class="name">${esc(e.name)}</div>
-    <div class="amt">${eur(spent)}</div>
-    <div class="of">sur ${eur(e.amount)}</div>
+    <div class="amt">${eur(left)}</div>
+    <div class="of">restants · ${eur(e.amount)} prévus</div>
     <div class="track"><span style="width:${Math.min(100, pct)}%;background:${over || pct >= 80 ? 'var(--warn)' : c}"></span></div>
-    <div class="rest">${left >= 0 ? 'Reste ' + eur(left) : 'Dépassé de ' + eur(-left)}</div>
+    <div class="rest">${left >= 0 ? eur(spent) + ' dépensés' : 'Dépassé de ' + eur(-left)}</div>
   </button>`;
 }
 const envGrid = (o, addTile) => `<div class="envs">${o.envelopes.map((e, i) => envTile(e, o, i)).join('')}${addTile ? '<button class="env add" data-act="addenv">+ Nouvelle enveloppe</button>' : ''}</div>`;
@@ -355,6 +355,7 @@ function render() {
   $('s-budget').textContent = eur(budget);
   $('s-spent').textContent = eur(spent);
   $('s-left').textContent = eur(budget - spent);
+  $('hero-sub').textContent = budget === 0 ? 'Aucun montant prévu pour l’instant : indique-les dans Enveloppes, puis Modifier.' : (budget - spent < 0 ? 'Tu as dépassé ton budget de ' + eur(spent - budget) + '.' : 'Sur ' + eur(budget) + ' prévus, ' + eur(spent) + ' sont déjà dépensés.');
   $('hero-bar').style.width = (budget > 0 ? Math.min(100, spent / budget * 100) : 0) + '%';
   $('home-defi').innerHTML = defiBlock(false);
   $('defi-full').innerHTML = `<div class="card">${defiBlock(true)}</div>`;
