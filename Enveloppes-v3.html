@@ -112,7 +112,7 @@ body.sheet-open .tabs,body.sheet-open .fab{display:none}
     <div id="who"></div>
     <div class="card"><h2>7 derniers jours</h2><div id="chart"></div></div>
     <div class="card"><h2>Où part l’argent</h2><div class="stack" id="top"></div></div>
-    <div><h2>Dernières dépenses</h2><div class="list" id="recent"></div></div>
+    <div><h2>Dernières dépenses <button class="ghost" data-act="tab" data-tab="exp">Tout voir →</button></h2><div class="list" id="recent"></div></div>
   </section>
 
   <section class="view" data-view="envs">
@@ -131,6 +131,7 @@ body.sheet-open .tabs,body.sheet-open .fab{display:none}
     <div id="stats"></div>
     <h2>Dépenses du mois</h2>
     <div class="list" id="expenses"></div>
+    <div id="trash" class="stack" style="margin-top:20px"></div>
   </section>
 
   <section class="view" data-view="defi"><div id="defi-full"></div></section>
@@ -200,8 +201,9 @@ const colorAt = i => COLORS[i % COLORS.length];
 const round2 = n => Math.round(n * 100) / 100;
 
 let pendingConfirm = null;
-let quick = {sel: '', digits: '', who: 'Commun'};
-let statPeriod = 6;
+let quick = {sel: '', digits: '', who: 'Commun', label: '', date: ''};
+let statPeriod = 6, statOffset = 0;
+state.trash = state.trash || [];
 
 function freshState() {
   return {month: monthLabel(), monthly: {envelopes: CATS.map(name => ({id: uid(), name, amount: 0})), expenses: []}, punctual: [], cagnottes: [], archives: [], defi: null};
@@ -259,9 +261,9 @@ function expenseItems() {
   activePunctual().forEach(p => collect(p, p.id, p.name));
   return items.sort((a, b) => b.date.localeCompare(a.date));
 }
-const expenseRow = e => `<div class="item"><div><div>${esc(e.envName)}</div>
+const expenseRow = e => `<div class="item" data-act="editexp" data-owner="${e.ownerId}" data-id="${e.id}" style="cursor:pointer"><div><div>${esc(e.label || e.envName)}</div>
   <div class="sub">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR'))} · ${esc(e.title)}${e.who ? ' · ' + esc(e.who) : ''}</div></div>
-  <div class="actions"><strong>${eur(e.amount)}</strong><button class="ghost" data-act="delexp" data-owner="${e.ownerId}" data-id="${e.id}">Supprimer</button></div></div>`;
+  <div class="actions"><strong>${eur(e.amount)}</strong><button class="ghost" data-act="delexp" data-owner="${e.ownerId}" data-id="${e.id}" style="border:1px solid var(--warn);border-radius:999px;color:var(--warn);min-height:34px;padding:0 12px">Supprimer</button></div></div>`;
 
 function dayOk(iso) { return !allActive().some(o => o.expenses.some(e => e.date === iso)); }
 function defiStats() {
@@ -276,6 +278,11 @@ function defiStats() {
   return {today, days, ok, done, streak};
 }
 function defiBlock(full) {
+  if (!full) {
+    if (!state.defi) return `<button class="primary" data-act="startdefi">Démarrer le défi</button>`;
+    const dd = defiStats().done;
+    return `<div data-act="tab" data-tab="defi" style="cursor:pointer;display:grid;gap:8px"><div class="track" style="height:12px"><span style="width:${dd / 30 * 100}%"></span></div><div class="muted">${dd} jours réussis sur 30</div></div>`;
+  }
   if (!state.defi) return `<p class="muted">Chaque jour sans dépense compte. Démarre le défi aujourd’hui.</p><button class="primary" data-act="startdefi">Démarrer le défi</button>`;
   const {today, days, ok, done, streak} = defiStats();
   const canValidate = dayOk(today) && !state.defi.manual[today];
@@ -362,7 +369,7 @@ function everyExpense() {
 function envNameOf(e) { const f = e.owner && e.owner.envelopes.find(x => x.id === e.envId); return f ? f.name : 'Autres'; }
 function statsHTML() {
   const all = everyExpense(), now = new Date(), keys = [];
-  for (let i = statPeriod - 1; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+  for (let i = statPeriod - 1; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i - statOffset, 1); keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
   const perMonth = keys.map(k => ({k, total: all.filter(e => e.date.slice(0, 7) === k).reduce((s, e) => s + e.amount, 0)}));
   const max = Math.max(1, ...perMonth.map(m => m.total));
   const inPeriod = all.filter(e => keys.includes(e.date.slice(0, 7)));
@@ -372,11 +379,31 @@ function statsHTML() {
   const envRows = Object.entries(byEnv).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const envMax = envRows.length ? envRows[0][1] : 1;
   const bars = perMonth.map(m => `<div style="display:grid;gap:4px;justify-items:center;flex:1"><span class="muted" style="font-size:.68rem">${Math.round(m.total)}</span><div style="width:100%;max-width:34px;height:${Math.max(4, m.total / max * 90)}px;background:var(--accent);border-radius:8px"></div><span class="muted" style="font-size:.7rem">${m.k.slice(5)}</span></div>`).join('');
-  return `<div class="card"><div class="row"><h2 style="margin:0">Analyses</h2><div class="actions">${[1, 3, 6, 12].map(n => `<button class="chip ${n === statPeriod ? 'on' : ''}" data-act="statp" data-k="${n}">${n} mois</button>`).join('')}</div></div>
+  return `<div class="card"><div class="row"><h2 style="margin:0">Analyses</h2><div class="actions">${[1, 3, 6, 12].map(n => `<button class="chip ${n === statPeriod ? 'on' : ''}" data-act="statp" data-k="${n}">${n} mois</button>`).join('')}<button class="chip" data-act="statnav" data-k="-1" ${statOffset ? '' : 'disabled'}>→</button><button class="chip" data-act="statnav" data-k="1">←</button></div></div>
     <div><span class="muted">Dépensé sur la période</span><div style="font-size:1.6rem;font-weight:700">${eur(total)}</div><span class="muted">Moyenne : ${eur(total / statPeriod)} par mois</span></div>
     <div><h2>Évolution mois par mois</h2><div style="display:flex;gap:6px;align-items:flex-end;height:130px">${bars}</div></div>
     <div><h2>Par enveloppe</h2><div class="stack">${envRows.length ? envRows.map(([n, v]) => `<div class="hbar"><div class="row"><span>${esc(n)}</span><span class="muted">${eur(v)} · ${Math.round(v / total * 100)} %</span></div><div class="track"><span style="width:${v / envMax * 100}%"></span></div></div>`).join('') : '<p class="empty">Aucune dépense sur la période.</p>'}</div></div>
     <div><h2>Par personne</h2><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">${['Naouel', 'Kouss', 'Commun'].map(n => `<div><span class="muted">${n}</span><div style="font-weight:700">${eur(byWho[n] || 0)}</div></div>`).join('')}</div></div></div>`;
+}
+function trashHTML() {
+  const t = state.trash || [];
+  if (!t.length) return '';
+  return `<div class="card"><h2>Dépenses supprimées</h2>${t.map((e, i) => `<div class="item"><div><div>${eur(e.amount)} · ${esc(e.envName || '')}</div>
+    <div class="sub">${esc(new Date(e.date + 'T12:00').toLocaleDateString('fr-FR'))}${e.who ? ' · ' + esc(e.who) : ''}</div></div>
+    <button class="ghost" data-act="restore" data-i="${i}">Restaurer</button></div>`).join('')}</div>`;
+}
+function openEditExp(ownerId, id) {
+  const o = owner(ownerId), ex = o && o.expenses.find(x => x.id === id);
+  if (!ex) return;
+  const opts = quickOptions().map(x => `<option value="${x.key}" ${x.key === ownerKey(o) + '|' + ex.envId ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  openSheet('Modifier la dépense', `<div class="stack">
+    <div><label class="muted" for="ed-amt">Montant (€)</label><input id="ed-amt" inputmode="decimal" value="${ex.amount}"></div>
+    <div><label class="muted" for="ed-env">Enveloppe</label><select id="ed-env">${opts}</select></div>
+    <div><label class="muted" for="ed-who">Qui</label><select id="ed-who">${['Naouel', 'Kouss', 'Commun'].map(w => `<option ${w === (ex.who || 'Commun') ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
+    <div><label class="muted" for="ed-label">Commentaire (facultatif)</label><input id="ed-label" value="${esc(ex.label || '')}"></div>
+    <div><label class="muted" for="ed-date">Date</label><input id="ed-date" type="date" value="${ex.date}"></div>
+    <button class="primary" data-act="saveedit" data-owner="${ownerId}" data-id="${id}">Enregistrer</button>
+    <button style="width:100%" data-act="delexp" data-owner="${ownerId}" data-id="${id}">Supprimer la dépense</button></div>`);
 }
 function render() {
   const all = allActive();
@@ -393,6 +420,7 @@ function render() {
   $('chart').innerHTML = weekChart();
   $('who').innerHTML = whoCard();
   $('stats').innerHTML = statsHTML();
+  $('trash').innerHTML = trashHTML();
   $('top').innerHTML = topEnvs();
   const items = expenseItems();
   $('recent').innerHTML = items.length ? items.slice(0, 4).map(expenseRow).join('') : '<p class="empty">Aucune dépense pour l’instant.</p>';
@@ -445,6 +473,8 @@ function renderQuick() {
     <div class="chips">${['Naouel','Kouss','Commun'].map(w => `<button class="chip ${w === quick.who ? 'on' : ''}" data-act="who" data-k="${w}">${w}</button>`).join('')}</div>
     <div class="quick-amt">${esc(quick.digits || '0')} €</div>
     <div class="quick-sub">${cur ? `Reste ${eur(left)} dans « ${esc(cur.name)} »` : ''}</div>
+    <input id="q-date" type="date" value="${quick.date || todayISO()}" style="margin-bottom:8px">
+    <input id="q-label" placeholder="Commentaire (facultatif)" value="${esc(quick.label || '')}" style="margin-bottom:8px">
     <div class="keys">${['1','2','3','4','5','6','7','8','9',',','0','back'].map(k => `<button class="key" data-act="key" data-k="${k}">${k === 'back' ? '⌫' : k}</button>`).join('')}</div>
     <button class="primary" data-act="quicksave">Ajouter la dépense</button></div>`);
 }
@@ -458,7 +488,8 @@ function saveQuick() {
   const amount = parseAmt(quick.digits), [oid, envId] = quick.sel.split('|'), o = owner(oid);
   if (amount <= 0) return setError('Saisis un montant supérieur à 0.');
   if (!o || !envId) return setError('Choisis une enveloppe.');
-  o.expenses.push({id: uid(), envId, amount, date: todayISO(), who: quick.who});
+  o.expenses.push({id: uid(), envId, amount, date: quick.date || todayISO(), who: quick.who, label: quick.label || ''});
+  quick.label = ''; quick.date = '';
   save(); closeSheet(); render();
 }
 
@@ -517,6 +548,28 @@ const actions = {
   pick: el => { quick.sel = el.dataset.k; quick.digits = ''; renderQuick(); },
   who: el => { quick.who = el.dataset.k; renderQuick(); },
   statp: el => { statPeriod = Number(el.dataset.k); render(); },
+  editexp: el => openEditExp(el.dataset.owner, el.dataset.id),
+  saveedit: el => {
+    const oldO = owner(el.dataset.owner), ex = oldO && oldO.expenses.find(x => x.id === el.dataset.id);
+    if (!ex) return;
+    const amount = parseAmt($('ed-amt').value);
+    if (amount <= 0) return setError('Saisis un montant supérieur à 0.');
+    const [nid, envId] = $('ed-env').value.split('|'), newO = owner(nid);
+    if (!newO || !envId) return setError('Choisis une enveloppe.');
+    Object.assign(ex, {amount, envId, who: $('ed-who').value, date: $('ed-date').value || ex.date, label: $('ed-label').value.trim()});
+    if (newO !== oldO) { oldO.expenses = oldO.expenses.filter(x => x !== ex); newO.expenses.push(ex); }
+    save(); closeSheet(); render();
+  },
+  restore: el => {
+    const i = Number(el.dataset.i), t = state.trash[i];
+    if (!t) return;
+    const o = owner(t.ownerId) || state.monthly;
+    const {ownerId, envName, ...ex} = t;
+    o.expenses.push(ex);
+    state.trash.splice(i, 1);
+    closeSheet(); save(); render();
+  },
+  statnav: el => { statOffset = Math.max(0, statOffset + Number(el.dataset.k)); render(); },
   key: el => quickKey(el.dataset.k),
   quicksave: saveQuick,
   envopen: el => openEnv(el.dataset.owner, el.dataset.id),
@@ -625,11 +678,15 @@ const actions = {
   delexp: el => {
     const o = owner(el.dataset.owner);
     if (!o) return;
+    const ex = o.expenses.find(e => e.id === el.dataset.id);
+    if (ex) state.trash.push({...ex, ownerId: el.dataset.owner, envName: (o.envelopes.find(x => x.id === ex.envId) || {}).name || '—'});
     o.expenses = o.expenses.filter(e => e.id !== el.dataset.id);
     save(); render();
+    openSheet('Dépense supprimée', `<div class="stack"><p>La dépense a été déplacée dans « Dépenses supprimées ».</p><button class="primary" data-act="restore" data-i="${state.trash.length - 1}">Annuler la suppression</button><button style="width:100%" data-act="close">OK</button></div>`);
   }
 };
 
+document.addEventListener('input', e => { if (e.target.id === 'q-label') quick.label = e.target.value; if (e.target.id === 'q-date') quick.date = e.target.value; });
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]');
   if (!el) return;
