@@ -686,8 +686,13 @@ function autoRecurring() {
   state.recurMonth = m;
   save();
 }
+function archProjectsHTML() {
+  const arch = state.punctual.filter(p => p.archived);
+  if (!arch.length) return '';
+  return `<div style="margin-top:18px"><h2>Projets archivés</h2><div class="stack">${arch.map(p => `<div class="card" style="padding:12px;gap:8px"><div class="row"><strong>${esc(p.name)}</strong><span class="muted">${eur(sumSpent(p))} dépensés sur ${eur(sumEnvs(p))} prévus</span></div><div class="actions"><button data-act="unarchive" data-owner="${p.id}">Désarchiver</button></div></div>`).join('')}</div></div>`;
+}
 function openArchives() {
-  openSheet('Archives', archStatsHTML() + '<div class="stack" style="margin-top:14px"><button data-act="tab" data-tab="exp">Voir dans Dépenses</button></div>');
+  openSheet('Archives', archStatsHTML() + archProjectsHTML() + '<div class="stack" style="margin-top:14px"><button data-act="tab" data-tab="exp">Voir dans Dépenses</button></div>');
 }
 const actions = {
   close: closeSheet,
@@ -776,6 +781,10 @@ const actions = {
   },
   newpunct: () => openSheet('Nouveau projet ponctuel', `<div class="stack"><input id="p-name" placeholder="Ex. Voyage en Espagne"><button class="primary" data-act="savepunct">Créer</button></div>`),
   savepunct: () => { const name = $('p-name').value.trim(); if (!name) return setError('Donne un nom.'); const p = {id: uid(), name, envelopes: [], expenses: [], archived: false}; state.punctual.push(p); save(); render(); openManage(p.id); },
+  unarchive: el => {
+    const p = state.punctual.find(x => x.id === el.dataset.owner); if (!p) return;
+    p.archived = false; save(); render(); openArchives();
+  },
   archive: el => { const p = state.punctual.find(x => x.id === el.dataset.owner); if (!p) return; const id = p.id; confirmSheet(`Archiver « ${p.name} » ?`, 'Archiver', () => { const q = state.punctual.find(x => x.id === id); if (q) q.archived = true; save(); render(); }); },
   newcag: () => openSheet('Nouvelle cagnotte', `<div class="stack"><input id="c-name" placeholder="Ex. Voyage à Rome"><input id="c-target" inputmode="decimal" placeholder="Objectif (€)"><input id="c-date" type="date" title="Date cible (facultatif)"><button class="primary" data-act="savecag">Créer</button></div>`),
   savecag: () => { const name = $('c-name').value.trim(); if (!name) return setError('Donne un nom.'); state.cagnottes.push({id: uid(), name, target: parseAmt($('c-target').value), saved: 0, targetDate: $('c-date').value || null}); save(); closeSheet(); render(); },
