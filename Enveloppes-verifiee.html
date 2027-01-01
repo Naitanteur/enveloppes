@@ -120,6 +120,7 @@ body.sheet-open .tabs,body.sheet-open .fab{display:none}
 
   <section class="view" data-view="moi">
     <div id="recur"></div>
+    <div id="backup"></div>
     <div class="card"><h2>Mois en cours</h2><p id="moimonth"></p>
       <div class="actions"><button data-act="archives">Archives</button><button data-act="newmonth">Nouveau mois</button></div></div>
   </section>
@@ -481,6 +482,23 @@ function groupedExpenses() {
   });
   return blocks.join('') || '<p class="empty">Aucune enveloppe.</p>';
 }
+function readRestoreFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data = null;
+    try { data = JSON.parse(reader.result); } catch (e) { return openSheet('Restauration', '<p>Ce fichier n’est pas lisible.</p><button class="primary" data-act="close">OK</button>'); }
+    const err = checkBackup(data);
+    if (err) return openSheet('Restauration', `<p>${esc(err)}</p><button class="primary" data-act="close">OK</button>`);
+    pendingRestore = data;
+    const sm = backupSummary(data);
+    openSheet('Restaurer cette sauvegarde ?', `<div class="stack">
+      <p>Cette sauvegarde contient : ${sm.depenses} dépense(s), ${sm.enveloppes} enveloppe(s) mensuelle(s), ${sm.archives} mois archivé(s), ${sm.projets} projet(s), ${sm.cagnottes} cagnotte(s).</p>
+      <p class="muted">Tes données actuelles seront d’abord téléchargées dans un fichier de secours.</p>
+      <button class="primary" data-act="restoreconfirm">Remplacer mes données</button>
+      <button style="width:100%" data-act="close">Annuler</button></div>`);
+  };
+  reader.readAsText(file);
+}
 function safe(id, fn) { try { $(id).innerHTML = fn(); } catch (e) { $(id).innerHTML = `<p class="empty">Erreur d’affichage : ${esc(e.message)}</p>`; } }
 function render() {
   const all = allActive(), budget = all.reduce((s, o) => s + sumEnvs(o), 0), spent = all.reduce((s, o) => s + sumSpent(o), 0);
@@ -505,6 +523,7 @@ function render() {
   safe('trash', trashHTML);
   safe('defifull', defiFullHTML);
   safe('recur', recurHTML);
+  safe('backup', backupHTML);
   $('tabs').innerHTML = TABS.map(t => {
     const streak = state.defi ? defiStats().streak : 0;
     const icon = t.tab === 'defi' && streak > 0 ? `<span class="b">${svg(t.icon)}<i>${streak}</i></span>` : svg(t.icon);
@@ -521,6 +540,30 @@ const wrap = $('wrap'), sheet = $('sheet');
 function openSheet(title, html) {
   sheet.innerHTML = `<div class="sheet-head"><strong>${esc(title)}</strong><button class="ghost" data-act="close">Fermer</button></div>${html}`;
   wrap.classList.add('open'); document.body.classList.add('sheet-open');
+}
+let pendingRestore = null;
+function backupHTML() {
+  return `<div class="card"><h2>Sauvegarde</h2>
+    <p class="muted">Télécharge tout ton historique dans un fichier. Garde-le en lieu sûr (Drive, mail à toi-même).</p>
+    <div class="actions"><button class="primary" data-act="exportdata">Exporter mes données</button></div>
+    <p class="muted">Restaurer remplace tes données actuelles. Avant, l'app te propose de télécharger ta version actuelle.</p>
+    <div class="actions"><label style="display:inline-flex;align-items:center;min-height:42px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);cursor:pointer">Restaurer une sauvegarde<input type="file" id="restore-file" accept="application/json,.json" style="display:none"></label></div>
+  </div>`;
+}
+function downloadJSON(obj, name) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], {type: 'application/json'});
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+function checkBackup(data) {
+  if (!data || typeof data !== 'object') return 'Fichier invalide.';
+  if (!data.monthly || !Array.isArray(data.monthly.envelopes) || !Array.isArray(data.monthly.expenses)) return 'Ce fichier ne ressemble pas à une sauvegarde d’Enveloppes.';
+  return null;
+}
+function backupSummary(data) {
+  const exp = [...(data.monthly.expenses || []), ...(data.punctual || []).flatMap(p => p.expenses || [])];
+  return {enveloppes: data.monthly.envelopes.length, depenses: exp.length, archives: (data.archives || []).length, projets: (data.punctual || []).length, cagnottes: (data.cagnottes || []).length};
 }
 function closeSheet() { wrap.classList.remove('open'); document.body.classList.remove('sheet-open'); sheet.innerHTML = ''; pendingConfirm = null; }
 function setError(msg) { const el = $('err'); if (el) el.textContent = msg; else sheet.insertAdjacentHTML('beforeend', `<p id="err" style="color:var(--warn);margin-top:10px">${esc(msg)}</p>`); }
@@ -736,6 +779,14 @@ const actions = {
   recsave: () => { const label = $('r-label').value.trim(), env = $('r-env').value, amount = parseAmt($('r-amt').value); if (!label || amount <= 0) return setError('Donne un nom et un montant.'); state.recurring.push({id: uid(), label, env, amount}); save(); closeSheet(); render(); },
   recdel: el => { state.recurring = state.recurring.filter(x => x.id !== el.dataset.id); save(); render(); },
   recapply: () => applyRecurring(),
+  exportdata: () => downloadJSON(state, 'enveloppes-sauvegarde-' + todayISO() + '.json'),
+  restoreconfirm: () => {
+    if (!pendingRestore) return;
+    downloadJSON(state, 'enveloppes-avant-restauration-' + todayISO() + '.json');
+    state = pendingRestore; pendingRestore = null;
+    state.cagnottes = state.cagnottes || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || [];
+    seedRecurring(); save(); closeSheet(); render();
+  },
   cmptoggle: el => {
     const k = el.dataset.k; cmpSel = cmpSel || [];
     const next = cmpSel.includes(k) ? cmpSel.filter(x => x !== k) : [...cmpSel, k];
@@ -771,7 +822,7 @@ document.addEventListener('click', e => {
   const fn = actions[el.dataset.act];
   if (fn) fn(el);
 });
-document.addEventListener('change', e => { if (e.target.id === 'cmp-a' || e.target.id === 'cmp-b') $('cmp-out').innerHTML = compareHTML($('cmp-a').value, $('cmp-b').value); });
+document.addEventListener('change', e => { if (e.target.id === 'restore-file' && e.target.files[0]) readRestoreFile(e.target.files[0]); if (e.target.id === 'cmp-a' || e.target.id === 'cmp-b') $('cmp-out').innerHTML = compareHTML($('cmp-a').value, $('cmp-b').value); });
 document.addEventListener('input', e => {
   if (e.target.id === 'q-label') quick.label = e.target.value;
   if (e.target.id === 'q-date') quick.date = e.target.value;
