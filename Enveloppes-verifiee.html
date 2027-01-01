@@ -654,7 +654,7 @@ function openManage(id) {
 function recurHTML() {
   const r = state.recurring || [], total = r.reduce((s, x) => s + x.amount, 0);
   return `<div class="card"><div class="row"><h2 style="margin:0">Charges récurrentes</h2><span class="muted">${eur(total)} par mois</span></div>
-    <div class="list">${r.map(x => `<div class="item"><div><div>${esc(x.label)}</div><div class="sub">${esc(x.env)}</div></div><div class="actions"><strong>${eur(x.amount)}</strong><button class="ghost" data-act="recdel" data-id="${x.id}">Supprimer</button></div></div>`).join('') || '<p class="empty">Aucune charge récurrente.</p>'}</div>
+    <div class="list">${r.map(x => `<div class="item"><div><div>${esc(x.label)}</div><div class="sub">${esc(x.env)}</div></div><div class="actions"><strong>${eur(x.amount)}</strong><button class="ghost" data-act="recedit" data-id="${x.id}">Modifier</button><button class="ghost" data-act="recdel" data-id="${x.id}">Supprimer</button></div></div>`).join('') || '<p class="empty">Aucune charge récurrente.</p>'}</div>
     <div class="actions"><button class="primary" data-act="recapply">Ajouter les charges du mois</button><button data-act="recadd">Ajouter une charge</button></div></div>`;
 }
 function applyRecurring(silent) {
@@ -758,8 +758,13 @@ const actions = {
     const kept = [...document.querySelectorAll('#rows .manage-row')].map(r => ({id: r.dataset.id || uid(), name: r.querySelector('[data-field=name]').value.trim(), amount: parseAmt(r.querySelector('[data-field=amount]').value)}));
     if (kept.some(x => !x.name)) return setError('Chaque enveloppe a besoin d’un nom.');
     const ids = new Set(kept.map(x => x.id));
-    if (o.envelopes.some(e => !ids.has(e.id) && o.expenses.some(x => x.envId === e.id))) return setError('Supprime d’abord les dépenses de l’enveloppe retirée.');
-    o.envelopes = kept; save(); closeSheet(); render();
+    const removed = o.envelopes.filter(e => !ids.has(e.id));
+    const withExp = removed.filter(e => o.expenses.some(x => x.envId === e.id));
+    const apply = () => { o.envelopes = kept; save(); closeSheet(); render(); };
+    if (!withExp.length) return apply();
+    const nb = o.expenses.filter(x => withExp.some(e => e.id === x.envId)).length;
+    pendingConfirm = apply;
+    openSheet('Supprimer une enveloppe ?', `<div class="stack"><p>${esc(withExp.map(e => e.name).join(', '))} contient ${nb} dépense(s). Elles ne seront pas effacées : elles passeront dans « Sans enveloppe ». Tu pourras les rattacher à une autre enveloppe en les modifiant.</p><button class="primary" data-act="doconfirm">Supprimer l’enveloppe</button><button style="width:100%" data-act="close">Annuler</button></div>`);
   },
   newpunct: () => openSheet('Nouveau projet ponctuel', `<div class="stack"><input id="p-name" placeholder="Ex. Voyage en Espagne"><button class="primary" data-act="savepunct">Créer</button></div>`),
   savepunct: () => { const name = $('p-name').value.trim(); if (!name) return setError('Donne un nom.'); const p = {id: uid(), name, envelopes: [], expenses: [], archived: false}; state.punctual.push(p); save(); render(); openManage(p.id); },
@@ -778,6 +783,16 @@ const actions = {
   recadd: () => openSheet('Nouvelle charge récurrente', `<div class="stack"><input id="r-label" placeholder="Nom (ex. Box internet)"><select id="r-env">${state.monthly.envelopes.map(e => `<option>${esc(e.name)}</option>`).join('')}</select><input id="r-amt" inputmode="decimal" placeholder="Montant (€)"><button class="primary" data-act="recsave">Enregistrer</button></div>`),
   recsave: () => { const label = $('r-label').value.trim(), env = $('r-env').value, amount = parseAmt($('r-amt').value); if (!label || amount <= 0) return setError('Donne un nom et un montant.'); state.recurring.push({id: uid(), label, env, amount}); save(); closeSheet(); render(); },
   recdel: el => { state.recurring = state.recurring.filter(x => x.id !== el.dataset.id); save(); render(); },
+  recedit: el => {
+    const x = state.recurring.find(r => r.id === el.dataset.id); if (!x) return;
+    openSheet('Modifier la charge', `<div class="stack"><input id="r-label" value="${esc(x.label)}"><select id="r-env">${state.monthly.envelopes.map(e => `<option ${e.name === x.env ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select><input id="r-amt" inputmode="decimal" value="${x.amount}"><button class="primary" data-act="recupdate" data-id="${x.id}">Enregistrer</button><button style="width:100%" data-act="close">Annuler</button></div>`);
+  },
+  recupdate: el => {
+    const x = state.recurring.find(r => r.id === el.dataset.id); if (!x) return;
+    const label = $('r-label').value.trim(), amount = parseAmt($('r-amt').value);
+    if (!label || amount <= 0) return setError('Donne un nom et un montant.');
+    Object.assign(x, {label, env: $('r-env').value, amount}); save(); closeSheet(); render();
+  },
   recapply: () => applyRecurring(),
   exportdata: () => downloadJSON(state, 'enveloppes-sauvegarde-' + todayISO() + '.json'),
   restoreconfirm: () => {
