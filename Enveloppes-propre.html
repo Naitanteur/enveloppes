@@ -348,6 +348,21 @@ function statsHTML() {
     <div><h2>Toutes les enveloppes</h2><div class="stack">${envStatsHTML(inP, keys)}</div></div>
     <div><h2>Par personne</h2><div class="grid3">${PEOPLE.map(n => `<div><span class="muted">${n}</span><div style="font-weight:700">${eur(byWho[n] || 0)}</div></div>`).join('')}</div></div>`;
 }
+function archStatsHTML() {
+  const arch = [...state.archives].reverse();
+  if (!arch.length) return '<p class="empty">Aucun mois archivé pour l’instant.</p>';
+  const max = Math.max(1, ...arch.map(a => a.spent || 0));
+  return `<div><h2>Mois archivés</h2><div class="stack">${arch.map(a => {
+    const byEnv = {};
+    (a.expenses || []).forEach(e => { const n = (a.names || {})[e.envId] || 'Autres'; byEnv[n] = (byEnv[n] || 0) + (e.amount || 0); });
+    const rows = Object.entries(byEnv).sort((x, y) => y[1] - x[1]);
+    return `<div class="card" style="padding:12px;gap:8px">
+      <div class="row"><strong>${esc(a.title)}</strong><span>${eur(a.spent)} dépensés sur ${eur(a.total)} prévus</span></div>
+      <div class="track"><span style="width:${(a.spent || 0) / max * 100}%"></span></div>
+      ${rows.map(([n, v]) => `<div class="row sub"><span>${esc(n)}</span><span>${eur(v)}</span></div>`).join('') || '<p class="empty">Aucune dépense.</p>'}
+      <span class="muted">${(a.expenses || []).length} dépense(s)</span></div>`;
+  }).join('')}</div></div>`;
+}
 function trashHTML() {
   const t = state.trash;
   if (!t.length) return '';
@@ -385,7 +400,7 @@ function render() {
   safe('monthly', () => envGrid(state.monthly, true));
   safe('punctual', punctualList);
   safe('cagnottes', cagnotteList);
-  safe('analyses', statsHTML);
+  safe('analyses', () => statsHTML() + archStatsHTML());
   safe('expenses', () => items.length ? items.map(expenseRow).join('') : '<p class="empty">Aucune dépense pour l’instant.</p>');
   safe('trash', trashHTML);
   safe('defifull', defiFullHTML);
@@ -617,7 +632,7 @@ const actions = {
   recapply: () => applyRecurring(),
   newmonth: () => confirmSheet('Passer au mois suivant ? Les dépenses mensuelles seront archivées. Les enveloppes et leurs montants sont conservés.', 'Nouveau mois', () => {
     const m = state.monthly;
-    state.archives.push({id: uid(), title: state.month, spent: sumSpent(m), total: sumEnvs(m), expenses: m.expenses});
+    state.archives.push({id: uid(), title: state.month, spent: sumSpent(m), total: sumEnvs(m), expenses: m.expenses, names: Object.fromEntries(m.envelopes.map(e => [e.id, e.name]))});
     m.expenses = []; state.month = monthLabel(); applyRecurring(true); state.recurMonth = todayISO().slice(0, 7); save(); render();
   })
 };
@@ -647,7 +662,9 @@ function connect() {
     if (snap.exists()) {
       const remote = snap.data().json;
       if (remote && remote !== lastSent && remote !== JSON.stringify(state)) {
-        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.recurring = state.recurring || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; render(); } catch (e) {}
+        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.recurring = state.recurring || DEFAULT_RECURRING.map(r => ({...r, id: uid()}));
+        state.recurring.forEach(r => { if (/apple music/i.test(r.label)) { r.label = 'Apple Music (abonnement musique)'; r.env = 'Abonnements'; } });
+        if (!state.monthly.envelopes.some(e => e.name === 'Parents')) state.monthly.envelopes.push({id: uid(), name: 'Parents', amount: 0}); state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; render(); } catch (e) {}
       }
     }
     autoRecurring();
