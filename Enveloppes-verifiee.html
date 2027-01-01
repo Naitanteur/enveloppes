@@ -453,10 +453,18 @@ function trashHTML() {
   if (!t.length) return '';
   return `<div class="card"><h2>Dépenses supprimées</h2>${t.map((e, i) => `<div class="item"><div><div>${eur(e.amount)} · ${esc(e.envName || '')}</div><div class="sub">${esc(fmtDate(e.date))}${e.who ? ' · ' + esc(e.who) : ''}</div></div><button class="ghost" data-act="restore" data-i="${i}">Restaurer</button></div>`).join('')}</div>`;
 }
+function cagInfo(c) {
+  if (!c.targetDate) return '';
+  const days = Math.round((new Date(c.targetDate + 'T12:00') - new Date(todayISO() + 'T12:00')) / 86400000);
+  const rest = r2(Math.max(0, (c.target || 0) - (c.saved || 0)));
+  if (days < 0) return `<p class="sub">Date cible dépassée (${esc(fmtDate(c.targetDate))}) · reste ${eur(rest)}</p>`;
+  const months = Math.max(1, Math.ceil(days / 30.44));
+  return `<p class="sub">Cible : ${esc(fmtDate(c.targetDate))} · ${months} mois restant(s)${rest > 0 ? ' · environ ' + eur(r2(rest / months)) + ' par mois' : ' · objectif atteint'}</p>`;
+}
 function cagnotteList() {
   if (!state.cagnottes.length) return '<p class="empty">Aucune cagnotte. Crée-en une pour un voyage ou un achat.</p>';
   return state.cagnottes.map(c => { const pct = c.target > 0 ? Math.min(100, c.saved / c.target * 100) : 0;
-    return `<div class="card"><div class="row"><strong>${esc(c.name)}</strong><span class="muted">${eur(c.saved)} sur ${eur(c.target)}</span></div><div class="track"><span style="width:${pct}%"></span></div><div class="actions"><button data-act="deposit" data-id="${c.id}">Déposer</button><button class="ghost" data-act="delcag" data-id="${c.id}">Supprimer</button></div></div>`; }).join('');
+    return `<div class="card"><div class="row"><strong>${esc(c.name)}</strong><span class="muted">${eur(c.saved)} sur ${eur(c.target)}</span></div><div class="track"><span style="width:${pct}%"></span></div>${cagInfo(c)}<div class="actions"><button data-act="deposit" data-id="${c.id}">Déposer</button><button class="ghost" data-act="delcag" data-id="${c.id}">Supprimer</button></div></div>`; }).join('');
 }
 function punctualList() {
   const list = activePunctual();
@@ -769,8 +777,8 @@ const actions = {
   newpunct: () => openSheet('Nouveau projet ponctuel', `<div class="stack"><input id="p-name" placeholder="Ex. Voyage en Espagne"><button class="primary" data-act="savepunct">Créer</button></div>`),
   savepunct: () => { const name = $('p-name').value.trim(); if (!name) return setError('Donne un nom.'); const p = {id: uid(), name, envelopes: [], expenses: [], archived: false}; state.punctual.push(p); save(); render(); openManage(p.id); },
   archive: el => { const p = state.punctual.find(x => x.id === el.dataset.owner); if (!p) return; const id = p.id; confirmSheet(`Archiver « ${p.name} » ?`, 'Archiver', () => { const q = state.punctual.find(x => x.id === id); if (q) q.archived = true; save(); render(); }); },
-  newcag: () => openSheet('Nouvelle cagnotte', `<div class="stack"><input id="c-name" placeholder="Ex. Voyage à Rome"><input id="c-target" inputmode="decimal" placeholder="Objectif (€)"><button class="primary" data-act="savecag">Créer</button></div>`),
-  savecag: () => { const name = $('c-name').value.trim(); if (!name) return setError('Donne un nom.'); state.cagnottes.push({id: uid(), name, target: parseAmt($('c-target').value), saved: 0}); save(); closeSheet(); render(); },
+  newcag: () => openSheet('Nouvelle cagnotte', `<div class="stack"><input id="c-name" placeholder="Ex. Voyage à Rome"><input id="c-target" inputmode="decimal" placeholder="Objectif (€)"><input id="c-date" type="date" title="Date cible (facultatif)"><button class="primary" data-act="savecag">Créer</button></div>`),
+  savecag: () => { const name = $('c-name').value.trim(); if (!name) return setError('Donne un nom.'); state.cagnottes.push({id: uid(), name, target: parseAmt($('c-target').value), saved: 0, targetDate: $('c-date').value || null}); save(); closeSheet(); render(); },
   deposit: el => { const c = state.cagnottes.find(x => x.id === el.dataset.id); if (!c) return; openSheet(c.name, `<div class="stack"><input id="d-amt" inputmode="decimal" placeholder="Dépôt (€)"><button class="primary" data-act="savedep" data-id="${c.id}">Déposer</button></div>`); },
   savedep: el => { const c = state.cagnottes.find(x => x.id === el.dataset.id), amt = parseAmt($('d-amt').value); if (!c) return; if (amt <= 0) return setError('Saisis un montant supérieur à 0.'); c.saved = r2(c.saved + amt); save(); closeSheet(); render(); },
   delcag: el => { const id = el.dataset.id; confirmSheet('Supprimer cette cagnotte ?', 'Supprimer', () => { state.cagnottes = state.cagnottes.filter(x => x.id !== id); save(); render(); }); },
