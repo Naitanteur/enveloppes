@@ -465,6 +465,22 @@ function punctualList() {
     <div class="actions"><button data-act="manage" data-owner="${p.id}">Modifier</button><button data-act="archive" data-owner="${p.id}">Archiver</button></div></div>`).join('');
 }
 
+function groupedExpenses() {
+  const byDate = (a, b) => String(b.date || '').localeCompare(String(a.date || ''));
+  const row = (x, o, name) => `<div class="item" style="padding:8px 10px" data-act="editexp" data-owner="${ownerKey(o)}" data-id="${x.id}"><div><div>${esc(x.label || '(sans commentaire)')}</div><div class="sub">${esc(fmtDate(x.date))} · ${esc(x.who || 'Commun')}${o !== state.monthly ? ' · ' + esc(o.name) : ''}</div></div><strong>${eur(x.amount)}</strong></div>`;
+  const blocks = [];
+  allActive().forEach(o => {
+    const ids = new Set(o.envelopes.map(e => e.id));
+    o.envelopes.forEach((e, i) => {
+      const list = o.expenses.filter(x => x.envId === e.id).sort(byDate);
+      const total = list.reduce((t, x) => t + (x.amount || 0), 0);
+      blocks.push(`<div class="card" style="padding:12px;gap:8px;border-left:4px solid ${colorAt(i)}"><div class="row"><strong>${esc(e.name)}</strong><span class="muted">${eur(total)} sur ${eur(e.amount)}</span></div>${list.map(x => row(x, o, e.name)).join('') || '<p class="empty" style="padding:0">Aucune dépense</p>'}</div>`);
+    });
+    const orphans = o.expenses.filter(x => !ids.has(x.envId)).sort(byDate);
+    if (orphans.length) blocks.push(`<div class="card" style="padding:12px;gap:8px"><div class="row"><strong>Sans enveloppe</strong><span class="muted">${eur(orphans.reduce((t, x) => t + (x.amount || 0), 0))}</span></div>${orphans.map(x => row(x, o)).join('')}</div>`);
+  });
+  return blocks.join('') || '<p class="empty">Aucune enveloppe.</p>';
+}
 function safe(id, fn) { try { $(id).innerHTML = fn(); } catch (e) { $(id).innerHTML = `<p class="empty">Erreur d’affichage : ${esc(e.message)}</p>`; } }
 function render() {
   const all = allActive(), budget = all.reduce((s, o) => s + sumEnvs(o), 0), spent = all.reduce((s, o) => s + sumSpent(o), 0);
@@ -485,7 +501,7 @@ function render() {
   safe('punctual', punctualList);
   safe('cagnottes', cagnotteList);
   safe('analyses', () => statsHTML() + archStatsHTML());
-  safe('expenses', () => items.length ? items.map(expenseRow).join('') : '<p class="empty">Aucune dépense pour l’instant.</p>');
+  safe('expenses', groupedExpenses);
   safe('trash', trashHTML);
   safe('defifull', defiFullHTML);
   safe('recur', recurHTML);
@@ -564,6 +580,11 @@ function openEdit(oid, id) {
   sheet.dataset.who = ex.who || 'Commun';
 }
 
+function expensesOfEnv(o, e) {
+  const list = o.expenses.filter(x => x.envId === e.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  if (!list.length) return '<p class="empty">Aucune dépense pour l’instant.</p>';
+  return list.map(x => `<div class="item" data-act="editexp" data-owner="${ownerKey(o)}" data-id="${x.id}"><div><div>${esc(x.label || e.name)}</div><div class="sub">${esc(fmtDate(x.date))} · ${esc(x.who || 'Commun')}</div></div><strong>${eur(x.amount)}</strong></div>`).join('');
+}
 function openEnv(oid, eid) {
   const o = owner(oid), e = o && o.envelopes.find(x => x.id === eid);
   if (!e) return;
@@ -575,6 +596,8 @@ function openEnv(oid, eid) {
     <div class="actions">${[-10, 10, 50, 100].map(d => `<button data-act="adj" data-owner="${oid}" data-id="${eid}" data-d="${d}">${d > 0 ? '+' : ''}${d} €</button>`).join('')}</div>
     <input id="e-amt" inputmode="decimal" value="${e.amount}">
     <button class="primary" data-act="setamt" data-owner="${oid}" data-id="${eid}">Enregistrer le montant prévu</button>
+    <p class="muted">Dépenses de cette enveloppe</p>
+    <div class="list">${expensesOfEnv(o, e)}</div>
     ${others.length ? `<p class="muted">Déplacer de l’argent vers une autre enveloppe</p><select id="t-to">${others.map(x => `<option value="${x.key}">${esc(x.name)}</option>`).join('')}</select><input id="t-amt" inputmode="decimal" placeholder="Montant (€)"><button data-act="transfer" data-owner="${oid}" data-id="${eid}">Déplacer</button>` : ''}</div>`);
 }
 function openManage(id) {
