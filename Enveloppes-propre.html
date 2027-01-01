@@ -211,9 +211,16 @@ function monthLabel() { return new Date().toLocaleDateString('fr-FR', {month:'lo
 function load() { try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {} return freshState(); }
 let state = load();
 state.cagnottes = state.cagnottes || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || [];
-state.recurring = state.recurring || DEFAULT_RECURRING.map(r => ({...r, id: uid()}));
-state.recurring.forEach(r => { if (/apple music/i.test(r.label)) { r.label = 'Apple Music (abonnement musique)'; r.env = 'Abonnements'; } });
-if (!state.monthly.envelopes.some(e => e.name === 'Parents')) state.monthly.envelopes.push({id: uid(), name: 'Parents', amount: 0});
+function seedRecurring() {
+  if (!state.recurSeeded) {
+    if (!state.recurring || !state.recurring.length) state.recurring = DEFAULT_RECURRING.map(r => ({...r, id: uid()}));
+    state.recurSeeded = true;
+  }
+  state.recurring = state.recurring || [];
+  state.recurring.forEach(r => { if (/apple music/i.test(r.label)) { r.label = 'Apple Music (abonnement musique)'; r.env = 'Abonnements'; } });
+  if (!state.monthly.envelopes.some(e => e.name === 'Parents')) state.monthly.envelopes.push({id: uid(), name: 'Parents', amount: 0});
+}
+seedRecurring();
 let ready = false, lastSent = '', currentTab = 'home', quick = {sel:'', digits:'', who:'Commun', label:'', date:''}, statPeriod = 6, statOffset = 0, pendingConfirm = null;
 
 function save() {
@@ -662,9 +669,7 @@ function connect() {
     if (snap.exists()) {
       const remote = snap.data().json;
       if (remote && remote !== lastSent && remote !== JSON.stringify(state)) {
-        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.recurring = state.recurring || DEFAULT_RECURRING.map(r => ({...r, id: uid()}));
-        state.recurring.forEach(r => { if (/apple music/i.test(r.label)) { r.label = 'Apple Music (abonnement musique)'; r.env = 'Abonnements'; } });
-        if (!state.monthly.envelopes.some(e => e.name === 'Parents')) state.monthly.envelopes.push({id: uid(), name: 'Parents', amount: 0}); state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; render(); } catch (e) {}
+        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; seedRecurring(); render(); } catch (e) {}
       }
     }
     autoRecurring();
