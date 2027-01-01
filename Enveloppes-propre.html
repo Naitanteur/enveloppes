@@ -618,7 +618,7 @@ const actions = {
   newmonth: () => confirmSheet('Passer au mois suivant ? Les dépenses mensuelles seront archivées. Les enveloppes et leurs montants sont conservés.', 'Nouveau mois', () => {
     const m = state.monthly;
     state.archives.push({id: uid(), title: state.month, spent: sumSpent(m), total: sumEnvs(m), expenses: m.expenses});
-    m.expenses = []; state.month = monthLabel(); save(); render();
+    m.expenses = []; state.month = monthLabel(); applyRecurring(true); state.recurMonth = todayISO().slice(0, 7); save(); render();
   })
 };
 
