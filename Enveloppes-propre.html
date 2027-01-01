@@ -153,7 +153,7 @@ const DEFAULT_RECURRING = [
   {env:'Abonnements', amount:24.95, label:'Salle de sport'},
   {env:'Abonnements', amount:39.99, label:'Box internet'},
   {env:'Abonnements', amount:6.99, label:'Amazon'},
-  {env:'Abonnements', amount:10, label:'Apple Music'},
+  {env:'Abonnements', amount:10, label:'Apple Music (abonnement musique)'},
   {env:'Abonnements', amount:34.67, label:'Forfait mobile'},
   {env:'Voitures', amount:274, label:'LLD'},
   {env:'Voitures', amount:60.83, label:'Assurance des voitures'},
@@ -212,6 +212,7 @@ function load() { try { const raw = localStorage.getItem(KEY); if (raw) return J
 let state = load();
 state.cagnottes = state.cagnottes || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || [];
 state.recurring = state.recurring || DEFAULT_RECURRING.map(r => ({...r, id: uid()}));
+state.recurring.forEach(r => { if (/apple music/i.test(r.label)) { r.label = 'Apple Music (abonnement musique)'; r.env = 'Abonnements'; } });
 if (!state.monthly.envelopes.some(e => e.name === 'Parents')) state.monthly.envelopes.push({id: uid(), name: 'Parents', amount: 0});
 let ready = false, lastSent = '', currentTab = 'home', quick = {sel:'', digits:'', who:'Commun', label:'', date:''}, statPeriod = 6, statOffset = 0, pendingConfirm = null;
 
@@ -491,7 +492,7 @@ function recurHTML() {
     <div class="list">${r.map(x => `<div class="item"><div><div>${esc(x.label)}</div><div class="sub">${esc(x.env)}</div></div><div class="actions"><strong>${eur(x.amount)}</strong><button class="ghost" data-act="recdel" data-id="${x.id}">Supprimer</button></div></div>`).join('') || '<p class="empty">Aucune charge récurrente.</p>'}</div>
     <div class="actions"><button class="primary" data-act="recapply">Ajouter les charges du mois</button><button data-act="recadd">Ajouter une charge</button></div></div>`;
 }
-function applyRecurring() {
+function applyRecurring(silent) {
   const first = isoOf(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), month = first.slice(0, 7);
   let added = 0, present = 0;
   (state.recurring || []).forEach(r => {
@@ -503,7 +504,14 @@ function applyRecurring() {
     added++;
   });
   save(); render();
-  openSheet('Charges du mois', `<p>${added} charge(s) ajoutée(s), ${present} déjà présente(s) pour ce mois.</p><button class="primary" data-act="close">OK</button>`);
+  if (!silent) openSheet('Charges du mois', `<p>${added} charge(s) ajoutée(s), ${present} déjà présente(s) pour ce mois.</p><button class="primary" data-act="close">OK</button>`);
+}
+function autoRecurring() {
+  const m = todayISO().slice(0, 7);
+  if (state.recurMonth === m) return;
+  applyRecurring(true);
+  state.recurMonth = m;
+  save();
 }
 const actions = {
   close: closeSheet,
@@ -642,6 +650,7 @@ function connect() {
         try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.recurring = state.recurring || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; render(); } catch (e) {}
       }
     }
+    autoRecurring();
     setStatus('En direct');
   }, () => setStatus('Connexion impossible'));
 }
