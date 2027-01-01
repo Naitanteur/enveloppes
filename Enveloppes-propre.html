@@ -119,7 +119,6 @@ body.sheet-open .tabs,body.sheet-open .fab{display:none}
   <section class="view" data-view="defi"><div class="card" id="defifull"></div></section>
 
   <section class="view" data-view="moi">
-    <div id="recur"></div>
     <div class="card"><h2>Mois en cours</h2><p id="moimonth"></p>
       <div class="actions"><button data-act="archives">Archives</button><button data-act="newmonth">Nouveau mois</button></div></div>
   </section>
@@ -147,19 +146,6 @@ const KEY = 'enveloppes-v5';
 const COLORS = ['#5EE68A','#D9C27A','#5FB3A8','#6CC4F2','#C5E37A','#F0A08A','#B9A4FF','#C98B5A','#F28BB5'];
 const CATS = ['Courses','Café','Shopping','Beauté','Sorties','Restos','Cadeaux','Abonnements','Voitures','Loyer','Électricité et gaz','Enfant','Achats pour l’appartement','Dons','Imprévus'];
 const PEOPLE = ['Naouel','Kouss','Commun'];
-const DEFAULT_RECURRING = [
-  {env:'Loyer', amount:466.68, label:'Loyer'},
-  {env:'Loyer', amount:37.34, label:'Assurance appartement'},
-  {env:'Abonnements', amount:24.95, label:'Salle de sport'},
-  {env:'Abonnements', amount:39.99, label:'Box internet'},
-  {env:'Abonnements', amount:6.99, label:'Amazon'},
-  {env:'Abonnements', amount:10, label:'Apple Music'},
-  {env:'Abonnements', amount:34.67, label:'Forfait mobile'},
-  {env:'Voitures', amount:274, label:'LLD'},
-  {env:'Voitures', amount:60.83, label:'Assurance des voitures'},
-  {env:'Électricité et gaz', amount:111, label:'Électricité pour nous'},
-  {env:'Parents', amount:205, label:'Électricité pour les parents'}
-];
 const ICONS = {
   courses:'<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
   cafe:'<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/>',
@@ -211,8 +197,6 @@ function monthLabel() { return new Date().toLocaleDateString('fr-FR', {month:'lo
 function load() { try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {} return freshState(); }
 let state = load();
 state.cagnottes = state.cagnottes || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || [];
-state.recurring = state.recurring || DEFAULT_RECURRING.map(r => ({...r, id: uid()}));
-if (!state.monthly.envelopes.some(e => e.name === 'Parents')) state.monthly.envelopes.push({id: uid(), name: 'Parents', amount: 0});
 let ready = false, lastSent = '', currentTab = 'home', quick = {sel:'', digits:'', who:'Commun', label:'', date:''}, statPeriod = 6, statOffset = 0, pendingConfirm = null;
 
 function save() {
@@ -316,21 +300,6 @@ function defiFullHTML() {
     <p class="muted">Vert : jour réussi. Une dépense fait perdre la journée sans effacer le défi.</p>`;
 }
 
-function envStatsHTML(inP, keys) {
-  const rows = [];
-  allActive().forEach(o => o.envelopes.forEach(e => {
-    const mine = inP.filter(x => x.envId === e.id && x.owner === o);
-    const months = keys.map(k => mine.filter(x => String(x.date || '').slice(0, 7) === k).reduce((s, x) => s + (x.amount || 0), 0));
-    rows.push({name: e.name, prevu: e.amount, spent: mine.reduce((s, x) => s + (x.amount || 0), 0), count: mine.length, months, owner: o === state.monthly ? 'Mensuel' : o.name});
-  }));
-  const maxM = Math.max(1, ...rows.flatMap(r => r.months));
-  rows.sort((a, b) => b.spent - a.spent);
-  return rows.map(r => `<div class="card" style="padding:12px;gap:8px">
-    <div class="row"><strong>${esc(r.name)}</strong><span class="muted">${esc(r.owner)}</span></div>
-    <div class="row"><span>${eur(r.spent)} sur la période</span><span class="muted">${r.count} dépense(s) · moyenne ${eur(r.spent / statPeriod)} par mois${r.prevu ? ' · prévu ' + eur(r.prevu) : ''}</span></div>
-    <div style="display:flex;gap:5px;align-items:flex-end;height:44px">${r.months.map((v, i) => `<div title="${keys[i]} : ${eur(v)}" style="flex:1;height:${Math.max(3, v / maxM * 44)}px;background:${v ? 'var(--accent)' : 'var(--line)'};border-radius:6px"></div>`).join('')}</div>
-  </div>`).join('') || '<p class="empty">Aucune enveloppe.</p>';
-}
 function statsHTML() {
   const all = everyExpense(), now = new Date(), keys = [];
   for (let i = statPeriod - 1; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i - statOffset, 1); keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
@@ -344,7 +313,7 @@ function statsHTML() {
   return `<div class="row"><h2 style="margin:0">Analyses</h2><div class="actions"><button class="ghost" data-act="statnav" data-k="1">←</button>${[1, 3, 6, 12].map(n => `<button class="${n === statPeriod ? 'on' : ''}" data-act="statp" data-k="${n}">${n} mois</button>`).join('')}<button class="ghost" data-act="statnav" data-k="-1" ${statOffset ? '' : 'disabled'}>→</button></div></div>
     <div><span class="muted">Dépensé sur la période</span><div style="font-size:1.5rem;font-weight:700">${eur(total)}</div><span class="muted">Moyenne : ${eur(total / statPeriod)} par mois</span></div>
     <div><h2>Évolution mois par mois</h2><div style="display:flex;gap:6px;align-items:flex-end;height:120px">${per.map(m => `<div style="flex:1;display:grid;gap:4px;justify-items:center"><span class="muted" style="font-size:.68rem">${Math.round(m.total)}</span><div style="width:100%;max-width:34px;height:${Math.max(4, m.total / max * 85)}px;background:var(--accent);border-radius:8px"></div><span class="muted" style="font-size:.7rem">${m.k.slice(5)}</span></div>`).join('')}</div></div>
-    <div><h2>Toutes les enveloppes</h2><div class="stack">${envStatsHTML(inP, keys)}</div></div>
+    <div><h2>Par enveloppe</h2><div class="stack">${envRows.length ? envRows.map(([n, v]) => `<div class="bar-row"><div class="row"><span>${esc(n)}</span><span class="muted">${eur(v)} · ${total ? Math.round(v / total * 100) : 0} %</span></div><div class="track"><span style="width:${v / envRows[0][1] * 100}%"></span></div></div>`).join('') : '<p class="empty">Aucune dépense sur la période.</p>'}</div></div>
     <div><h2>Par personne</h2><div class="grid3">${PEOPLE.map(n => `<div><span class="muted">${n}</span><div style="font-weight:700">${eur(byWho[n] || 0)}</div></div>`).join('')}</div></div>`;
 }
 function trashHTML() {
@@ -388,7 +357,6 @@ function render() {
   safe('expenses', () => items.length ? items.map(expenseRow).join('') : '<p class="empty">Aucune dépense pour l’instant.</p>');
   safe('trash', trashHTML);
   safe('defifull', defiFullHTML);
-  safe('recur', recurHTML);
   $('tabs').innerHTML = TABS.map(t => {
     const streak = state.defi ? defiStats().streak : 0;
     const icon = t.tab === 'defi' && streak > 0 ? `<span class="b">${svg(t.icon)}<i>${streak}</i></span>` : svg(t.icon);
@@ -485,26 +453,6 @@ function openManage(id) {
     <button class="primary" data-act="savemanage" data-owner="${id}">Enregistrer</button>`);
 }
 
-function recurHTML() {
-  const r = state.recurring || [], total = r.reduce((s, x) => s + x.amount, 0);
-  return `<div class="card"><div class="row"><h2 style="margin:0">Charges récurrentes</h2><span class="muted">${eur(total)} par mois</span></div>
-    <div class="list">${r.map(x => `<div class="item"><div><div>${esc(x.label)}</div><div class="sub">${esc(x.env)}</div></div><div class="actions"><strong>${eur(x.amount)}</strong><button class="ghost" data-act="recdel" data-id="${x.id}">Supprimer</button></div></div>`).join('') || '<p class="empty">Aucune charge récurrente.</p>'}</div>
-    <div class="actions"><button class="primary" data-act="recapply">Ajouter les charges du mois</button><button data-act="recadd">Ajouter une charge</button></div></div>`;
-}
-function applyRecurring() {
-  const first = isoOf(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), month = first.slice(0, 7);
-  let added = 0, present = 0;
-  (state.recurring || []).forEach(r => {
-    const env = state.monthly.envelopes.find(e => e.name === r.env);
-    if (!env) return;
-    const exists = state.monthly.expenses.some(x => x.envId === env.id && Math.abs((x.amount || 0) - r.amount) < 0.005 && String(x.date || '').slice(0, 7) === month);
-    if (exists) { present++; return; }
-    state.monthly.expenses.push({id: uid(), envId: env.id, amount: r.amount, date: first, who: 'Commun', label: r.label});
-    added++;
-  });
-  save(); render();
-  openSheet('Charges du mois', `<p>${added} charge(s) ajoutée(s), ${present} déjà présente(s) pour ce mois.</p><button class="primary" data-act="close">OK</button>`);
-}
 const actions = {
   close: closeSheet,
   doconfirm: () => { const fn = pendingConfirm; closeSheet(); if (fn) fn(); },
@@ -603,10 +551,6 @@ const actions = {
       ...state.punctual.filter(p => p.archived).map(p => ({kind: 'projet', title: p.name, spent: sumSpent(p), total: sumEnvs(p), expenses: p.expenses}))].reverse();
     openSheet('Archives', items.length ? items.map(a => `<details class="item" style="display:block"><summary style="cursor:pointer">${esc(a.title)} <span class="muted">(${a.kind})</span> · ${eur(a.spent)} / ${eur(a.total)}</summary>${a.expenses.map(e => `<div class="row muted" style="padding:4px 0"><span>${esc(fmtDate(e.date))}</span><span>${eur(e.amount)}</span></div>`).join('')}</details>`).join('') : '<p class="empty">Aucune archive.</p>');
   },
-  recadd: () => openSheet('Nouvelle charge récurrente', `<div class="stack"><input id="r-label" placeholder="Nom (ex. Box internet)"><select id="r-env">${state.monthly.envelopes.map(e => `<option>${esc(e.name)}</option>`).join('')}</select><input id="r-amt" inputmode="decimal" placeholder="Montant (€)"><button class="primary" data-act="recsave">Enregistrer</button></div>`),
-  recsave: () => { const label = $('r-label').value.trim(), env = $('r-env').value, amount = parseAmt($('r-amt').value); if (!label || amount <= 0) return setError('Donne un nom et un montant.'); state.recurring.push({id: uid(), label, env, amount}); save(); closeSheet(); render(); },
-  recdel: el => { state.recurring = state.recurring.filter(x => x.id !== el.dataset.id); save(); render(); },
-  recapply: () => applyRecurring(),
   newmonth: () => confirmSheet('Passer au mois suivant ? Les dépenses mensuelles seront archivées. Les enveloppes et leurs montants sont conservés.', 'Nouveau mois', () => {
     const m = state.monthly;
     state.archives.push({id: uid(), title: state.month, spent: sumSpent(m), total: sumEnvs(m), expenses: m.expenses});
@@ -639,7 +583,7 @@ function connect() {
     if (snap.exists()) {
       const remote = snap.data().json;
       if (remote && remote !== lastSent && remote !== JSON.stringify(state)) {
-        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.recurring = state.recurring || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; render(); } catch (e) {}
+        try { state = JSON.parse(remote); state.cagnottes = state.cagnottes || []; state.trash = state.trash || []; state.archives = state.archives || []; state.punctual = state.punctual || []; render(); } catch (e) {}
       }
     }
     setStatus('En direct');
