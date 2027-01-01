@@ -638,15 +638,7 @@ const actions = {
   resetdefi: () => confirmSheet('Recommencer le défi à zéro ?', 'Recommencer', () => { state.defi = null; save(); render(); }),
   statp: el => { statPeriod = Number(el.dataset.k); render(); },
   statnav: el => { statOffset = Math.max(0, statOffset + Number(el.dataset.k)); render(); },
-  archives: () => {
-    const items = [...state.archives.map(a => ({kind: 'mois', title: a.title, spent: a.spent, total: a.total, expenses: a.expenses || []})),
-      ...state.punctual.filter(p => p.archived).map(p => ({kind: 'projet', title: p.name, spent: sumSpent(p), total: sumEnvs(p), expenses: p.expenses}))].reverse();
-    openSheet('Archives', items.length ? items.map(a => `<details class="item" style="display:block"><summary style="cursor:pointer">${esc(a.title)} <span class="muted">(${a.kind})</span> · ${eur(a.spent)} / ${eur(a.total)}</summary>${a.expenses.map(e => `<div class="row muted" style="padding:4px 0"><span>${esc(fmtDate(e.date))}</span><span>${eur(e.amount)}</span></div>`).join('')}</details>`).join('') : '<p class="empty">Aucune archive.</p>');
-  },
-  recadd: () => openSheet('Nouvelle charge récurrente', `<div class="stack"><input id="r-label" placeholder="Nom (ex. Box internet)"><select id="r-env">${state.monthly.envelopes.map(e => `<option>${esc(e.name)}</option>`).join('')}</select><input id="r-amt" inputmode="decimal" placeholder="Montant (€)"><button class="primary" data-act="recsave">Enregistrer</button></div>`),
-  recsave: () => { const label = $('r-label').value.trim(), env = $('r-env').value, amount = parseAmt($('r-amt').value); if (!label || amount <= 0) return setError('Donne un nom et un montant.'); state.recurring.push({id: uid(), label, env, amount}); save(); closeSheet(); render(); },
-  recdel: el => { state.recurring = state.recurring.filter(x => x.id !== el.dataset.id); save(); render(); },
-  recapply: () => applyRecurring(),
+  archives: () => openSheet('Archives', archStatsHTML() + '<div class="stack" style="margin-top:14px"><button data-act="tab" data-tab="exp">Voir dans Dépenses</button></div>'),
   newmonth: () => confirmSheet('Passer au mois suivant ? Les dépenses mensuelles seront archivées. Les enveloppes et leurs montants sont conservés.', 'Nouveau mois', () => {
     const m = state.monthly;
     state.archives.push({id: uid(), title: state.month, spent: sumSpent(m), total: sumEnvs(m), expenses: m.expenses, names: Object.fromEntries(m.envelopes.map(e => [e.id, e.name]))});
